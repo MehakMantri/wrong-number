@@ -25,7 +25,7 @@ export async function show(id) {
   const mp3 = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', `calls/${id}.wav`, '-b:a', '64k', `docs/calls/${id}.mp3`]);
   if (mp3.error || mp3.status) throw mp3.error ?? new Error(`ffmpeg: ${mp3.stderr}`);
   const { about, line, result, failure, saw_saved_data, turns } = report;
-  const page = { id, title: report.title ?? about, line, result, failure, saw_saved_data, seconds: pcm.length / 2 / RATE, peaks: peaks(pcm), turns: turns.map(({ who, start, text, en }) => ({ who, start, text, en })) };
+  const page = { id, room: report.test, digits: report.digits, title: report.title ?? about, line, result, failure, saw_saved_data, seconds: pcm.length / 2 / RATE, peaks: peaks(pcm), turns: turns.map(({ who, start, text, en }) => ({ who, start, text, en })) };
   await writeFile(`docs/calls/${id}.json`, JSON.stringify(page));
   const list = JSON.parse(await readFile('docs/calls/index.json', 'utf8').catch(() => '[]')).filter(c => c.id !== id);
   await writeFile('docs/calls/index.json', JSON.stringify([...list, { id, title: page.title }], null, 2) + '\n');

@@ -2,20 +2,53 @@ import { spawnSync } from 'node:child_process';
 
 export const RATE = 16000;
 
+// Second-order Butterworth filter, the usual audio cookbook one.
+function pass(x, freq, high) {
+  const w = 2 * Math.PI * freq / RATE, c = Math.cos(w), a = Math.sin(w) / Math.SQRT2, k = high ? 1 + c : 1 - c;
+  const b0 = k / 2 / (1 + a), b1 = (high ? -k : k) / (1 + a), a1 = -2 * c / (1 + a), a2 = (1 - a) / (1 + a);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  return x.map(v => { const y = b0 * v + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = v; y2 = y1; y1 = y; return y; });
+}
 const LINES = {
-  clear: 'highpass=f=200,lowpass=f=3600',
-  street: "highpass=f=200,lowpass=f=3400[v];anoisesrc=c=brown:a=0.25:r=16000[n];aevalsrc='0.1*(sin(2*PI*420*t)+sin(2*PI*530*t))*between(mod(t,5),2.2,2.7)':s=16000[h];[v][n][h]amix=inputs=3:duration=first:normalize=0",
-  'weak-signal': "highpass=f=300,lowpass=f=2800,volume=0:enable='between(mod(t,1.7),1.1,1.4)'",
+  clear: x => pass(pass(x, 200, true), 3600),
+  street: x => {
+    let rumble = 0;
+    return pass(pass(x, 200, true), 3400).map((v, i) => {
+      const t = i / RATE, horn = t % 5 >= 2.2 && t % 5 <= 2.7 ? 0.1 * (Math.sin(2 * Math.PI * 420 * t) + Math.sin(2 * Math.PI * 530 * t)) : 0;
+      rumble = (rumble + 0.02 * (Math.random() - 0.5) / 2) / 1.02;
+      return v + rumble * 3.5 + horn;
+    });
+  },
+  'weak-signal': x => pass(pass(x, 300, true), 2800).map((v, i) => { const t = i / RATE % 1.7; return t >= 1.1 && t <= 1.4 ? 0 : v; }),
 };
+function onLine(pcm, line) {
+  const x = LINES[line](Float64Array.from({ length: pcm.length >> 1 }, (_, i) => pcm.readInt16LE(i * 2) / 32768)), out = Buffer.alloc(x.length * 2);
+  x.forEach((v, i) => out.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(v * 32768))), i * 2));
+  return out;
+}
 
-// Any audio ffmpeg can read -> raw 16 kHz mono PCM, optionally passed through a bad phone line.
-export function toPcm(input, line) {
-  const filter = line ? ['-filter_complex', `[0:a]aresample=${RATE},${LINES[line]}`] : [];
-  const r = spawnSync('ffmpeg', ['-v', 'error', '-i', 'pipe:0', ...filter, '-ac', '1', '-ar', RATE, '-f', 's16le', 'pipe:1'],
-    { input, maxBuffer: 64e6 });
+// A 16 kHz mono 16-bit WAV is already what we want. Anything else goes to ffmpeg.
+function readWav(b) {
+  if (b.length < 44 || b.toString('latin1', 0, 4) !== 'RIFF' || b.toString('latin1', 8, 12) !== 'WAVE') return null;
+  for (let at = 12, ok = false; at + 8 <= b.length;) {
+    const name = b.toString('latin1', at, at + 4), size = b.readUInt32LE(at + 4), body = at + 8;
+    if (name === 'fmt ' && body + 16 <= b.length) ok = b.readUInt16LE(body) === 1 && b.readUInt16LE(body + 2) === 1 && b.readUInt32LE(body + 4) === RATE && b.readUInt16LE(body + 14) === 16;
+    if (name === 'data') { const pcm = b.subarray(body, body + size); return ok ? pcm.subarray(0, pcm.length & ~1) : null; }
+    at = body + size + size % 2;
+  }
+  return null;
+}
+function decode(input) {
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-i', 'pipe:0', '-ac', '1', '-ar', RATE, '-f', 's16le', 'pipe:1'], { input, maxBuffer: 64e6 });
   if (r.error) throw r.error;
   if (r.status !== 0) throw new Error(`ffmpeg: ${r.stderr}`);
   return r.stdout;
+}
+
+// Any audio -> raw 16 kHz mono PCM, optionally passed through a bad phone line.
+export function toPcm(input, line) {
+  const pcm = readWav(input) ?? decode(input);
+  return line ? onLine(pcm, line) : pcm;
 }
 
 export const seconds = pcm => pcm.length / 2 / RATE;

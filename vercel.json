@@ -1,0 +1,7 @@
+{
+  "framework": null,
+  "buildCommand": "",
+  "installCommand": "",
+  "outputDirectory": "docs",
+  "functions": { "api/call.js": { "maxDuration": 300, "includeFiles": "examples/payment.json" } }
+}

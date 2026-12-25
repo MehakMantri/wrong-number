@@ -26,7 +26,7 @@ Every call also catches a bot that says "done" without saving anything. The repo
 
 ## Try it
 
-You need Node 22.9+, ffmpeg and a [Sarvam API key](https://dashboard.sarvam.ai).
+You need Node 22.9+ and a [Sarvam API key](https://dashboard.sarvam.ai). If your bot answers in MP3 or anything other than 16 kHz mono WAV, you also need ffmpeg.
 
 ```bash
 cp .env.example .env     # add your SARVAM_API_KEY
