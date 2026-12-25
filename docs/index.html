@@ -49,7 +49,7 @@ h2{font-size:clamp(34px,4.8vw,60px);line-height:1;letter-spacing:-.03em;font-wei
 section{padding-block:clamp(72px,11vw,140px)}#answer{padding-bottom:0;scroll-margin-top:0}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(28px,5vw,64px);align-items:start}
 .digits{font:600 clamp(40px,8.4vw,112px)/1 var(--mono);display:grid;grid-template-columns:repeat(6,1fr);text-align:center;margin:6px 0 24px}.digits i{font-style:normal;border-radius:12px;padding:.1em 0}.digits .lost{color:var(--bad)}.digits .gap{box-shadow:inset 0 0 0 4px var(--bad)}
-.receipt{background:#fffdf6;color:#1f1d1a;font-family:var(--mono);font-size:16px;padding:24px clamp(18px,3vw,30px) 28px;box-shadow:0 18px 40px -22px rgb(8 20 40/.5);--z:8px;clip-path:polygon(0 0,100% 0,100% calc(100% - var(--z)),95% 100%,90% calc(100% - var(--z)),85% 100%,80% calc(100% - var(--z)),75% 100%,70% calc(100% - var(--z)),65% 100%,60% calc(100% - var(--z)),55% 100%,50% calc(100% - var(--z)),45% 100%,40% calc(100% - var(--z)),35% 100%,30% calc(100% - var(--z)),25% 100%,20% calc(100% - var(--z)),15% 100%,10% calc(100% - var(--z)),5% 100%,0 calc(100% - var(--z)))}
+.receipt{background:#fffdf6;color:#1f1d1a;font-family:var(--mono);font-size:16px;padding:24px clamp(18px,3vw,30px) 28px;box-shadow:0 18px 40px -22px rgb(8 20 40/.5);--z:8px;--torn:polygon(0 0,100% 0,100% calc(100% - var(--z)),95% 100%,90% calc(100% - var(--z)),85% 100%,80% calc(100% - var(--z)),75% 100%,70% calc(100% - var(--z)),65% 100%,60% calc(100% - var(--z)),55% 100%,50% calc(100% - var(--z)),45% 100%,40% calc(100% - var(--z)),35% 100%,30% calc(100% - var(--z)),25% 100%,20% calc(100% - var(--z)),15% 100%,10% calc(100% - var(--z)),5% 100%,0 calc(100% - var(--z)));clip-path:var(--torn)}
 .receipt strong{display:block;font-size:20px;color:#b81f26;padding-bottom:12px;border-bottom:2px dashed #cfc7b4}.receipt.ok strong{color:#0c6b41}
 dl{margin:0}dl div{display:grid;grid-template-columns:118px 1fr;gap:12px;padding-top:12px}dt{color:#665f52}dd{margin:0;overflow-wrap:anywhere}
 ol{list-style:none;margin:0;padding:0}#talk li{display:grid;grid-template-columns:46px 1fr;gap:10px;padding:10px 0;line-height:1.4}#talk time{font:400 14px/1.8 var(--mono);color:var(--dim)}#talk small{display:block;font-size:15px;color:var(--dim)}#talk .hit{color:var(--bad);font-weight:600}#talk .hit small{color:inherit;font-weight:400}
@@ -65,12 +65,19 @@ ol{list-style:none;margin:0;padding:0}#talk li{display:grid;grid-template-column
 .ground{height:14px;background:var(--street)}
 .says{background:var(--card);border-radius:22px;padding:24px;position:relative;margin-bottom:40px;box-shadow:0 14px 34px -20px rgb(8 20 40/.4)}.says::before{content:"";position:absolute;left:-12px;bottom:44px;width:24px;height:24px;background:var(--card);clip-path:polygon(50% 0,50% 25%,25% 25%,25% 50%,0 50%,0 75%,50% 75%,50% 100%,100% 100%,100% 0)}
 .says q{display:block;quotes:none;font-size:23px;line-height:1.35;margin-bottom:8px}.says .fail{margin-top:18px;padding-top:16px;border-top:2px dashed var(--line)}.says .fail b{color:var(--bad)}.says code{font:400 15px var(--mono);color:var(--dim)}
-.get{background:var(--soft)}
+.get{background:var(--soft)}.get .lead{max-width:54ch}
+.report{margin-top:44px}.report>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}.report>div>:first-child{padding:24px clamp(20px,4vw,56px) 28px 0}.report>div+div>:first-child{border-top:2px dashed var(--line)}.report h3{margin-bottom:6px}
+.report .receipt{padding-block:24px 26px;clip-path:none;box-shadow:none}.report>div+div .receipt{border-top:2px dashed #cfc7b4}.report>div:last-child .receipt{padding-bottom:40px;clip-path:var(--torn)}.report .receipt strong{border:0;padding:0;font-size:22px}.report dl div:first-child{padding-top:0}
+.report dd b{display:inline-flex;font-size:26px;line-height:1.3;letter-spacing:.04em}.report dd i,.report dd em{font-style:normal;width:1.1em;margin-right:3px;text-align:center;border-radius:4px}.report dd i{box-shadow:inset 0 0 0 3px #b81f26}.report dd em{background:#b81f26;color:#fff}
+.behave{margin-top:36px;max-width:62ch}
 ol.steps{display:grid;gap:22px;margin-top:26px;counter-reset:s}ol.steps li{display:grid;grid-template-columns:44px 1fr;gap:4px 14px}ol.steps li::before{counter-increment:s;content:counter(s);font:600 20px/40px var(--mono);width:40px;height:40px;text-align:center;background:var(--ink);color:var(--page);grid-row:span 2}
-.code{position:relative;background:#101a2b;color:#e9f1ff;border-radius:16px;padding:22px;margin-top:26px}pre{margin:0;font:400 16px/1.8 var(--mono);overflow-x:auto}.code button{background:#e9f1ff;color:#101a2b;min-height:44px;padding:8px 14px;font-size:15px;margin-top:16px}
+.intro{display:flex;justify-content:space-between;align-items:end;gap:24px}#rb{width:140px;height:120px;flex:none}
+ol.run{gap:0;margin-top:28px}ol.run li{grid-template-columns:44px minmax(0,1fr) minmax(0,2.4fr);gap:14px clamp(14px,2.6vw,32px);padding-block:28px;border-top:2px dashed var(--line);align-items:start}ol.run li::before{grid-row:auto}ol.run p code{font:400 .9em var(--mono);color:var(--ink)}
+.code{display:flex;align-items:center;gap:14px;background:#101a2b;color:#e9f1ff;border-radius:12px;padding:14px 14px 14px 20px}pre{flex:1;min-width:0;margin:0;font:400 15px/1.8 var(--mono);overflow-x:auto;scrollbar-width:thin;scrollbar-color:#4a5d80 transparent}.code :focus-visible{outline-color:#e9f1ff}.code button{background:#e9f1ff;color:#101a2b;min-height:44px;min-width:78px;padding:8px 14px;font-size:15px}.code button:hover{background:#fff}
 footer{padding:36px 0 56px;font-size:16px;color:var(--dim)}footer p{max-width:70ch}footer p+p{margin-top:8px}
 @media(max-width:900px){.top,.two,.block,.share{grid-template-columns:minmax(0,1fr)}.top{padding-bottom:230px}.says{margin:0;order:-1}.says::before{left:44px;bottom:-12px;transform:rotate(-90deg)}.block{gap:28px}}
-@media(max-width:520px){nav a.sec{display:none}.floors{grid-template-columns:repeat(2,1fr);gap:18px 12px}.building{padding-inline:14px}dl div{grid-template-columns:1fr;gap:0}#cw{width:72px;height:59px}#bw{width:63px;height:54px}.ends{gap:8px}}
+@media(max-width:900px){.report>div{grid-template-columns:minmax(0,1fr)}.report>div>:first-child{padding:24px 0 16px}.report>div+div .receipt{border-top:0}ol.run li{grid-template-columns:44px minmax(0,1fr)}ol.run .code{grid-column:1/-1}}
+@media(max-width:520px){pre{white-space:pre-wrap;overflow-wrap:anywhere}#rb{display:none}.code{flex-direction:column;align-items:stretch;padding:16px}nav a.sec{display:none}.floors{grid-template-columns:repeat(2,1fr);gap:18px 12px}.building{padding-inline:14px}dl div{grid-template-columns:1fr;gap:0}#cw{width:72px;height:59px}#bw{width:63px;height:54px}.ends{gap:8px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 </style>
 
@@ -101,20 +108,29 @@ footer{padding:36px 0 56px;font-size:16px;color:var(--dim)}footer p{max-width:70
   <div class="block"><div><div class="building"><div class="floors" id="floors"></div><div class="door"></div></div><div class="ground"></div></div><div class="says" id="says" aria-live="polite"></div></div>
 </div></section>
 
-<section class="get"><div class="wrap two">
-  <div><h2>It tells you what to fix.</h2><p class="dim">"The bot seems off" is hard to fix. You get the moment, the evidence and something to try.</p>
-    <ol class="steps"><li><h3>Did it hear?</h3><p class="dim">If your bot shares what it heard, you'll see whether it misheard or misunderstood.</p></li><li><h3>Did it do it?</h3><p class="dim">Code compares what your bot saved with what the caller wanted. No AI opinion needed.</p></li><li><h3>Did it behave?</h3><p class="dim">Sarvam Prism checks what code can't, such as whether it told a stranger something private.</p></li></ol></div>
-  <div><p class="dim" style="margin-bottom:12px">An example report</p><div class="receipt"><strong>FAILED: saved the wrong thing</strong><dl><div><dt>Caller said</dt><dd>ट्रिपल फाइव ज़ीरो, वन नाइन एट, फोर थ्री टू</dd></div><div><dt>Bot heard</dt><dd>550 198 432</dd></div><div><dt>Bot said</dt><dd>जी, नंबर update हो गया।</dd></div><div><dt>Bot saved</dt><dd>550198432</dd></div><div><dt>Should be</dt><dd>5550198432</dd></div><div><dt>Broke at</dt><dd>hearing</dd></div><div><dt>Try this</dt><dd>Read the number back and wait for a clear yes before saving.</dd></div></dl></div></div>
+<section class="get"><div class="wrap">
+  <h2>It tells you what to fix.</h2><p class="dim lead">"The bot seems off" is hard to fix. You get the moment, the evidence and something to try.</p>
+  <div class="report">
+    <div><div><h3>An example report</h3><p class="dim">The caller gave a new phone number. The bot said it was updated.</p></div><div class="receipt"><strong>FAILED: saved the wrong thing</strong></div></div>
+    <div><div><h3>Did it hear?</h3><p class="dim">If your bot shares what it heard, you'll see whether it misheard or misunderstood.</p></div><dl class="receipt"><div><dt>Caller said</dt><dd><span lang="hi">ट्रिपल फाइव ज़ीरो, वन नाइन एट, फोर थ्री टू</span></dd></div><div><dt>Bot heard</dt><dd>550 198 432</dd></div></dl></div>
+    <div><div><h3>Did it do it?</h3><p class="dim">Code compares what your bot saved with what the caller wanted. No AI opinion needed.</p></div><dl class="receipt"><div><dt>Bot said</dt><dd><span lang="hi">जी, नंबर update हो गया।</span></dd></div><div><dt>Bot saved</dt><dd><b><i aria-hidden="true"></i>550198432</b></dd></div><div><dt>Should be</dt><dd><b><em>5</em>550198432</b></dd></div></dl></div>
+    <div><div><h3>What should you fix?</h3><p class="dim">You see where it likely broke, and one change to try.</p></div><dl class="receipt"><div><dt>Broke at</dt><dd>hearing</dd></div><div><dt>Try this</dt><dd>Read the number back and wait for a clear yes before saving.</dd></div></dl></div>
+  </div>
+  <p class="behave"><b>And did it behave?</b> <span class="dim">Sarvam Prism checks what code can't, such as whether it told a stranger something private.</span></p>
 </div></section>
 
-<section id="run"><div class="wrap two">
-  <div><h2>Now call your own bot.</h2><p class="dim">It's free and open source, and runs on your own Sarvam key. Describe your bot in a few lines and it writes the six callers for you. The code on this page starts with one call to a practice bot.</p></div>
-  <div><div class="code" style="margin-top:0"><pre tabindex="0" id="cmd">git clone https://github.com/MehakMantri/wrong-number
+<section id="run"><div class="wrap">
+  <div class="intro"><div><h2>Now call your own bot.</h2><p class="dim">Free and open source. You need Node 22.9 or newer and a <a href="https://dashboard.sarvam.ai">Sarvam API key</a>.</p></div><canvas id="rb" aria-hidden="true"></canvas></div>
+  <ol class="steps run">
+    <li><div><h3>Get the code</h3><p class="dim">Then open <code>.env</code> and paste in your Sarvam key.</p></div><div class="code"><pre tabindex="0" aria-label="Commands to get the code">git clone https://github.com/MehakMantri/wrong-number
 cd wrong-number
-cp .env.example .env   # add your Sarvam API key
-npm run check -- examples/payment.json --only bad-line</pre><button id="copy">Copy</button></div></div>
+cp .env.example .env</pre><button class="copy">Copy</button></div></li>
+    <li><div><h3>Try the practice bot</h3><p class="dim">It makes mistakes on purpose. You're asked before a call uses your credits.</p></div><div class="code"><pre tabindex="0" aria-label="Command to call the practice bot">npm run check -- examples/payment.json --only bad-line</pre><button class="copy">Copy</button></div></li>
+    <li><div><h3>Call yours</h3><p class="dim">Describe your bot in <code>my-bot.json</code>. Sarvam 105B writes the callers, then they phone your bot. <a href="https://github.com/MehakMantri/wrong-number#test-your-own-bot">How to connect it</a></p></div><div class="code"><pre tabindex="0" aria-label="Commands to call your own bot">npm run write -- my-bot.json
+npm run check -- my-bot.json https://your-bot.example/turn</pre><button class="copy">Copy</button></div></li>
+  </ol>
 </div></section>
-<footer class="wrap"><p>The call on this page is a real test of a sample bot. Every voice is AI-generated with Sarvam Bulbul. The judge can be wrong, so listen before you decide.</p><p>We count visits with Vercel Web Analytics, which uses no cookies.</p><p>Built by Mehak Mantri with Sarvam 105B, Bulbul, Saaras and Prism for the Sarvam Year-End Hackathon 2026.</p></footer>
+<footer class="wrap"><p>Built by Mehak Mantri with Sarvam 105B, Bulbul, Saaras and Prism for the Sarvam Year-End Hackathon 2026.</p></footer>
 <audio id="audio" preload="auto"></audio>
 
 <script type="module">
@@ -157,7 +173,7 @@ function draw() {
 let beat = -1;
 (function loop(ms = 0) {
   const t = calm.matches ? 1 : ms / 1000, k = Math.floor(ms / 100);
-  if (k !== beat && !document.hidden) { beat = k; const s = state();
+  if (k !== beat && !document.hidden) { beat = k; const s = state(); robot($('rb'), t);
     if (call) { room($('cw'), call.room ?? 'bad-line', s.playing && s.who === 'caller' ? t : 1 + t % 60 * .2); robot($('bw'), t, open && !!call.failure); $('cs').className = s.who === 'caller' ? 'on' : ''; $('bs').className = s.who === 'agent' ? 'on' : ''; }
     if (!calm.matches) for (const r of rooms) { const on = r.b.getAttribute('aria-pressed') === 'true'; if (on || r.id === 'bad-line' || k % 4 === 0) room(r.c, r.id, on ? t : t * .5); } }
   requestAnimationFrame(loop);
@@ -218,7 +234,7 @@ audio.onpause = () => { $('play').textContent = audio.ended ? 'Play again' : 'Ke
 audio.onended = () => { tick(); reveal(); };
 $('mark').onclick = () => { tapped = audio.currentTime; audio.pause(); reveal(); };
 $('skip').onclick = () => { audio.pause(); reveal(); };
-$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('cmd').textContent); $('copy').textContent = 'Copied'; } catch { getSelection().selectAllChildren($('cmd')); $('copy').textContent = 'Selected. Press Ctrl+C'; } setTimeout(() => { $('copy').textContent = 'Copy'; }, 2000); };
+for (const b of document.querySelectorAll('.copy')) b.onclick = async () => { const pre = b.previousElementSibling; try { await navigator.clipboard.writeText(pre.textContent); b.textContent = 'Copied'; } catch { getSelection().selectAllChildren(pre); b.textContent = 'Press Ctrl+C'; } setTimeout(() => { b.textContent = 'Copy'; }, 2000); };
 addEventListener('resize', draw);
 
 try {
