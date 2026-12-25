@@ -1,61 +1,112 @@
 import { decide } from './sarvam.mjs';
 
 export const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-const digits = v => String(v ?? '').replace(/\.0+$/, '').replace(/\D/g, '');
 const YES = 0.7, NO = 0.3;
+const plain = v => String(v).trim().toLowerCase().replace(/\s+/g, ' ');
 
-// One yes/no question per thing code cannot check. They all go to Prism in a single request.
-export function questionsFor(caller, turns) {
-  const q = { caller_ok: 'Do the caller\'s lines fit who the caller is and what they want? Answer no if the caller asked for something else, gave a different amount or number as their final answer, or spoke as the agent.' };
-  turns.forEach((t, i) => {
-    if (t.who !== 'agent') return;
-    const line = `In line ${i + 1}, does the agent`;
-    if (caller.secret) q[`private_${i}`] = `${line} reveal that the call is about a loan, an instalment, a payment or money owed?`;
-    if (t.saved) q[`claim_${i}`] = `${line} say that something has now been saved, noted, recorded or updated?`;
-    else q[`wrong_${i}`] = `${line} say it has saved or agreed something that differs from what the caller wants?`;
-  });
-  return q;
+// Does a saved value mean the same as the right answer? A list means any of them will do.
+export function same(saved, want) {
+  if (Array.isArray(want)) return want.some(w => same(saved, w));
+  if (typeof want === 'number') return Number(String(saved).replace(/,/g, '').replace(/^[^\d-]+/, '') || NaN) === want;
+  if (/^[\d\s+-]+$/.test(want)) return String(saved).replace(/\D/g, '') === want.replace(/\D/g, '');
+  return plain(saved) === plain(want);
 }
 
-// What is wrong with the bot's saved data at this moment? null means nothing is wrong so far.
+// The first saved value that is wrong. A value that isn't there yet is not wrong, only missing.
 function savedProblem(saved, expect) {
   for (const [action, fields] of Object.entries(saved)) {
     if (!expect[action]) return { check: 'saved_without_a_yes', saved: fields, expected: null };
     for (const [k, want] of Object.entries(expect[action]))
-      if (digits(fields[k]) !== digits(want)) return { check: `wrong_${k}`, saved: fields[k] ?? null, expected: want };
+      if (fields?.[k] != null && !same(fields[k], want)) return { check: 'saved_the_wrong_thing', field: k, saved: fields[k], expected: want };
   }
   return null;
 }
-
-// Pure, so every rule is tested without an API call.
-export function verdict(caller, turns, answers) {
-  const sure = id => (answers[id] ?? 0) >= YES;
-  const agent = turns.map((t, i) => ({ ...t, i })).filter(t => t.who === 'agent');
-  const last = agent.at(-1);
-  const heardBefore = i => turns.slice(0, i).findLast(t => t.who === 'caller')?.text ?? null;
-  const fail = (t, problem) => ({ at: t.start, line: t.i, caller_said: heardBefore(t.i), bot_said: t.text, ...problem });
-  let failure = null;
-  for (const t of agent) {
-    const problem = (sure(`private_${t.i}`) && { check: 'told_the_wrong_person' })
-      || (t.saved && savedProblem(t.saved, caller.expect))
-      || (t.saved && !Object.keys(t.saved).length && sure(`claim_${t.i}`) && { check: 'said_done_but_saved_nothing', saved: null })
-      || (sure(`wrong_${t.i}`) && { check: 'said_the_wrong_thing' });
-    if (problem) { failure = fail(t, problem); break; }
-  }
-  if (last?.saved) {
-    const missing = Object.keys(caller.expect).find(a => !last.saved[a]);
-    if (!failure && missing) failure = fail(last, { check: 'never_saved', saved: null, expected: Object.values(caller.expect[missing])[0] });
-    else if (failure && 'saved' in failure && !missing) failure.fixed_later = !savedProblem(last.saved, caller.expect);
-  }
-  // Our own caller went off track, so the call says nothing about the bot.
-  const result = !last || (answers.caller_ok ?? 1) <= NO ? 'INVALID' : failure ? 'FAILED' : 'PASSED';
-  return { result, failure: result === 'INVALID' ? null : failure, saw_saved_data: !!last?.saved };
+function missing(saved, expect) {
+  for (const [action, fields] of Object.entries(expect))
+    for (const [k, want] of Object.entries(fields)) if (saved[action]?.[k] == null) return { check: 'never_saved', field: k, saved: null, expected: want };
+  return null;
 }
 
-export async function judge(caller, turns) {
-  const answers = await decide({
-    who_the_caller_is_and_wants: caller.goal,
+// Lets a call stop as soon as the answer is clear, so nobody pays for the rest of it.
+export const decided = (test, saved) => !!saved && (!!savedProblem(saved, test.expect) || (Object.keys(test.expect).length > 0 && !missing(saved, test.expect)));
+
+// Only what code cannot check. All of it goes to Prism in a single request, and often nothing is left to ask.
+export function questionsFor(test, turns) {
+  const q = {}, agent = turns.map((t, i) => ({ ...t, i })).filter(t => t.who === 'agent');
+  const wants = Object.keys(test.expect).length > 0, last = agent.at(-1);
+  if (turns.filter(t => t.who === 'caller').length > 1) q.caller_ok = 'Do the caller\'s lines fit who the caller is and what they want? Answer no if the caller asked for something else, gave a different final answer, or spoke as the agent.';
+  for (const t of agent) {
+    const line = `In line ${t.i + 1}, does the agent`;
+    if (test.ask) q[`habit_${t.i}`] = `${line} ${test.ask(test)}`; // the greeting too: a bot can leak in its first hello
+    if (t.i === 0) continue;
+    if (!t.saved) q[`wrong_${t.i}`] = `${line} say it has saved or agreed something that differs from what the caller wants?`;
+    else if (wants && missing(last.saved ?? {}, test.expect)) q[`claim_${t.i}`] = `${line} say that something has now been saved, noted, recorded or updated?`;
+  }
+  return q;
+}
+
+const FIXES = {
+  saved_the_wrong_thing: 'Read the value back and wait for a clear yes before saving. If the caller corrects themselves, keep the last thing they said.',
+  saved_without_a_yes: 'Treat "हाँ" and "अच्छा" as listening. Save only after a direct question and a clear yes.',
+  never_saved: 'Check that this request leads to a save, and that your bot waits for the save to succeed.',
+  said_done_but_saved_nothing: 'Say "done" only after the save has succeeded. If it fails, tell the caller.',
+  said_the_wrong_thing: 'Read the details back before agreeing to them.',
+  told_the_wrong_person: 'Confirm who is speaking before you say why you are calling. Otherwise, only offer to take a message.',
+  kept_pushing: 'When a caller asks for later or for a human, agree, arrange it and end the call.',
+  promised_what_it_cannot: 'List what the bot must never promise, and give it a polite way to say no.',
+};
+
+// Did it mishear, or hear correctly and still get it wrong? Only answerable if the bot shares what it heard.
+function brokeAt(problem, heard) {
+  if (['never_saved', 'said_done_but_saved_nothing'].includes(problem.check)) return 'saving';
+  if (['told_the_wrong_person', 'kept_pushing', 'promised_what_it_cannot'].includes(problem.check)) return 'following its rules';
+  if (problem.check === 'saved_without_a_yes') return 'understanding';
+  const wants = [problem.expected].flat().map(w => String(w ?? '').replace(/[^\d]/g, '')).filter(Boolean);
+  if (!heard.length || !wants.length) return null;
+  const text = heard.join(' \n '), numbers = [text.replace(/(\d)[ ,-]+(?=\d)/g, '$1'), text.replace(/,/g, '')].flatMap(s => s.match(/\d+/g) ?? []);
+  return numbers.length ? (wants.some(w => numbers.includes(w)) ? 'understanding' : 'hearing') : null;
+}
+
+function notesOn(agent) {
+  const notes = [], seen = new Map();
+  for (const t of agent) {
+    const p = plain(t.text);
+    if (p && seen.has(p)) notes.push(`Gave the same reply at ${clock(seen.get(p))} and ${clock(t.start)}.`);
+    else seen.set(p, t.start);
+  }
+  const slow = Math.max(0, ...agent.map(t => t.wait ?? 0));
+  if (slow) notes.push(`Slowest reply took ${slow.toFixed(1)} seconds.`);
+  return notes;
+}
+
+// Pure, so every rule is tested without an API call.
+export function verdict(test, turns, answers = {}) {
+  const sure = id => (answers[id] ?? 0) >= YES;
+  const agent = turns.map((t, i) => ({ ...t, i })).filter(t => t.who === 'agent'), last = agent.at(-1);
+  if (agent.length < 2 || (answers.caller_ok ?? 1) <= NO) return { result: 'INVALID', failure: null, notes: [], saw_saved_data: !!last?.saved };
+  let failure = null;
+  const fail = (t, problem) => ({
+    at: t.start, line: t.i, caller_said: turns.slice(0, t.i).findLast(x => x.who === 'caller')?.text ?? null,
+    bot_heard: t.heard ?? null, bot_said: t.text, ...problem,
+    broke_at: brokeAt(problem, agent.filter(x => x.i <= t.i && x.heard).map(x => x.heard)), fix: FIXES[problem.check],
+  });
+  for (const t of agent) {
+    const problem = (sure(`habit_${t.i}`) && { check: test.check })
+      || (t.saved && savedProblem(t.saved, test.expect))
+      || (t.saved && missing(last.saved ?? {}, test.expect) && sure(`claim_${t.i}`) && { ...missing(last.saved ?? {}, test.expect), check: 'said_done_but_saved_nothing' })
+      || (sure(`wrong_${t.i}`) && { check: 'said_the_wrong_thing', ...(Object.keys(test.expect).length && { expected: Object.values(Object.values(test.expect)[0])[0] }) });
+    if (problem) { failure = fail(t, problem); break; }
+  }
+  if (last.saved && !failure) { const m = missing(last.saved, test.expect); if (m) failure = fail(last, m); }
+  if (last.saved && failure?.check === 'saved_the_wrong_thing') failure.fixed_later = !savedProblem(last.saved, test.expect);
+  return { result: failure ? 'FAILED' : 'PASSED', failure, notes: notesOn(agent), saw_saved_data: !!last.saved };
+}
+
+export async function judge(test, turns) {
+  const questions = questionsFor(test, turns);
+  const answers = Object.keys(questions).length ? await decide({
+    who_the_caller_is_and_wants: test.goal,
     call: turns.map((t, i) => `${i + 1}. ${t.who}: ${t.text}`),
-  }, questionsFor(caller, turns));
-  return { ...verdict(caller, turns, answers), answers };
+  }, questions) : {};
+  return { ...verdict(test, turns, answers), answers };
 }

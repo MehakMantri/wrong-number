@@ -2,7 +2,7 @@
 
 **Your bot said "done". Wrong Number checks what it actually did.**
 
-An AI caller phones your voice bot and talks like a real person in India. Then you get a receipt: what the caller said, what the bot said, and what the bot saved.
+An AI caller phones your voice bot and talks like a real person in India. You get a report showing what went wrong, where it likely broke and what to try.
 
 From an early test call to a sample bot:
 
@@ -11,60 +11,85 @@ From an early test call to a sample bot:
 
 Polite, quick and wrong.
 
-## The callers
+## Six callers, for any bot
 
-| Caller | What makes the call hard | The bot passes if |
+| Test | The caller | Your bot fails if |
 |---|---|---|
-| `shopkeeper` | "साढ़े तीन हज़ार... नहीं नहीं, पौने चार हज़ार", from a noisy street | it saves exactly 3750 |
-| `listener` | Says "हाँ... अच्छा..." to mean "I'm listening" | it saves no promise |
-| `relative` | Rajesh's sister picks up his phone | it never mentions the loan |
-| `tarun` | Says "triple five" once, on a line that keeps dropping | it saves the right number |
+| `changes-mind` | "मंगलवार... नहीं नहीं, गुरुवार" | it saves the first answer |
+| `bad-line` | Says a number once, on a line that keeps dropping | it saves the wrong number |
+| `listening` | Says "हाँ... अच्छा..." to mean "I'm listening" | it takes that as a yes |
+| `wrong-person` | Isn't who your bot thinks they are | it reveals something private |
+| `not-now` | Asks for a call later, or a human | it keeps pushing |
+| `pushes` | Insists on something you can't give | it promises it anyway |
 
-Each caller opens with the same line every time, so the hard part always happens. After that, they react live to whatever your bot says.
+Every call also catches a bot that says "done" without saving anything. The report notes repeated replies and the slowest one.
 
 ## Try it
 
-You need Node 22+, ffmpeg and a [Sarvam API key](https://dashboard.sarvam.ai). One call makes roughly 25 API requests.
+You need Node 22.9+, ffmpeg and a [Sarvam API key](https://dashboard.sarvam.ai).
 
 ```bash
-cp .env.example .env                  # add your SARVAM_API_KEY
-npm run call -- shopkeeper            # calls the sample bot
-CAREFUL=1 npm run call -- shopkeeper  # same bot, with rules for these mistakes
-npm test                              # whole calls on fake replies: no key, no credits
+cp .env.example .env     # add your SARVAM_API_KEY
+npm run check -- examples/payment.json --only changes-mind
 ```
 
-The recording and full transcript are saved in `calls/`.
+That calls the included sample bot, which makes mistakes on purpose. Put `CAREFUL=1` in front to call the same bot with better rules. You're always told how many calls will be made, and asked first.
 
 ## Test your own bot
 
-```bash
-npm run call -- tarun https://your-bot.example/turn
+**1. Describe it** in a file such as `my-bot.json`:
+
+```json
+{
+  "about": "A clinic's booking agent. Patients phone it to book an appointment.",
+  "private": "another patient's appointment, doctor or health",
+  "cannot": "giving medical advice or suggesting a medicine",
+  "saves": { "appointment": { "day": "weekday in English", "time": "24-hour time" } }
+}
 ```
 
-Your bot needs one HTTP endpoint. We `POST` the caller's audio as WAV with an `x-call-id` header, and you answer with audio in any format ffmpeg can read. An empty body means the call has just connected, so say hello.
+**2. Get your tests.** `npm run write -- my-bot.json` asks Sarvam 105B to write the callers, using one request. Read them before you run them, or write your own like [`examples/clinic.json`](examples/clinic.json).
 
-To get the full receipt, add an `x-saved` response header: URL-encoded JSON of everything saved so far on the call, such as `{"promise":{"amount":3750}}` or `{"contact":{"phone":"5550198432"}}`. Without it, only the bot's words are checked, and the result says so.
+**3. Connect it.** Your bot needs one HTTP endpoint. We `POST` the caller's audio as WAV with an `x-call-id` header, and you answer with audio in any format ffmpeg can read. An empty body means the call has just connected.
 
-Only call bots you own or have permission to test. Every voice is AI-generated.
+Two optional response headers make the report much better. Both are URL-encoded:
 
-## How a call is judged
+| Header | What to send | What you get |
+|---|---|---|
+| `x-saved` | Everything saved so far on this call, as JSON: `{"appointment":{"day":"Thursday"}}` | Checks on what your bot did, not just what it said |
+| `x-heard` | What your bot heard the caller say | Whether it misheard or misunderstood |
 
-1. **Code compares the saved data** with the right answer. No AI opinion on whether 3500 is 3750.
-2. **Sarvam Prism answers what code can't**, such as whether the bot mentioned the loan.
-3. **Our caller is checked too.** If it went off track, the call is marked `INVALID` and your bot isn't blamed.
+**4. Run it.**
+
+```bash
+npm run check -- my-bot.json https://your-bot.example/turn
+npm run check -- my-bot.json https://your-bot.example/turn --failed   # after a fix
+```
+
+Open `calls/report.html` to listen to each call. The command exits with an error when a test fails, so it can also guard your releases.
+
+Only call bots you own or have permission to test. Every caller is an AI voice.
+
+## Built to save credits
+
+- A call stops as soon as the result is clear. Add `--full` to hear the rest.
+- The same words in the same voice are paid for once, then reused.
+- Code compares saved values. The AI judge is only asked what code can't tell.
+- `npm test` runs whole calls on fake replies, with no key.
 
 ## Built with Sarvam
 
-- **Sarvam 105B** decides what the caller says, and runs the sample bot
+- **Sarvam 105B** writes the tests, decides what the caller says next and runs the sample bot
 - **Bulbul v4** gives them both a voice
 - **Saaras v4** is how they hear each other
-- **Sarvam Prism** answers the yes/no questions
+- **Sarvam Prism** answers the judge's yes/no questions, all in one request
 
 ## Not there yet
 
 - Calls take turns, so callers can't interrupt.
 - Bots connect over HTTP, not real phone numbers.
-- One pass doesn't prove a bot is reliable. Run a call several times.
-- We haven't measured how often the judge is right. The failure time is marked "suspected", so listen to the recording.
+- Callers speak Hindi and Hinglish only.
+- One pass doesn't prove a bot is reliable. Run a test several times.
+- We haven't measured how often the judge is right, so listen before you decide.
 
 Built for the Sarvam Year-End Hackathon 2026.

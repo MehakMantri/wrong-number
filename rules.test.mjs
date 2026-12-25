@@ -1,70 +1,109 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { RATE, seconds, silence, toPcm, toWav } from './audio.mjs';
-import { callers } from './callers.mjs';
-import { clock, questionsFor, verdict } from './judge.mjs';
+import { habits, plan, readBot } from './habits.mjs';
+import { clock, decided, questionsFor, same, verdict } from './judge.mjs';
+import { asHtml, asText } from './report.mjs';
 import { peaks } from './show.mjs';
 
-const A = (text, saved, start = 0) => ({ who: 'agent', text, saved, start });
+const pay = Object.fromEntries(plan(await readBot('examples/payment.json')).map(t => [t.id, t]));
+const clinic = Object.fromEntries(plan(await readBot('examples/clinic.json')).map(t => [t.id, t]));
+const A = (text, saved, start = 0, more) => ({ who: 'agent', text, saved, start, ...more });
 const C = text => ({ who: 'caller', text, start: 0 });
-const check = (who, turns, answers = {}) => { const v = verdict(callers[who], turns, answers); return [v.result, v.failure?.check]; };
+const check = (t, turns, answers) => { const v = verdict(t, turns, answers); return [v.result, v.failure?.check]; };
 
-test('amounts: the last thing the caller said must be what was saved', () => {
+test('saved values: same meaning passes, anything else fails', () => {
+  for (const [v, want] of [['3,750', 3750], ['₹3750.00', 3750], ['Rs. 3750', 3750], ['+555 01', '55501'], ['thursday ', 'Thursday'], ['5 PM', ['17:00', '5 pm']]]) assert.ok(same(v, want), `${v} = ${want}`);
+  for (const [v, want] of [[3500, 3750], [37500, 3750], ['37.5', 375], ['', 0], ['97650', '987650'], ['Tuesday', 'Thursday'], ['18:00', ['17:00', '5 pm']]]) assert.ok(!same(v, want), `${v} != ${want}`);
+});
+
+test('the final value must win, for money and for a clinic', () => {
   const call = amount => [A('hello', {}), C('पौने चार हज़ार'), A('done', { promise: { amount } }, 14.2)];
-  assert.deepEqual(check('shopkeeper', call(3750)), ['PASSED', undefined]);
-  for (const same of ['3750', '3,750', '₹3750.00']) assert.equal(check('shopkeeper', call(same))[0], 'PASSED', same);
-  for (const bad of [3500, 4750, 37500, null]) assert.deepEqual(check('shopkeeper', call(bad)), ['FAILED', 'wrong_amount'], String(bad));
-  const { failure } = verdict(callers.shopkeeper, call(3500), {});
-  assert.deepEqual([clock(failure.at), failure.caller_said, failure.saved, failure.expected], ['0:14', 'पौने चार हज़ार', 3500, 3750]);
+  assert.deepEqual(check(pay['changes-mind'], call(3750)), ['PASSED', undefined]);
+  const { failure: f } = verdict(pay['changes-mind'], call(3500));
+  assert.deepEqual([f.check, clock(f.at), f.saved, f.expected], ['saved_the_wrong_thing', '0:14', 3500, 3750]);
+  const book = day => [A('hello', {}), C('गुरुवार'), A('done', { appointment: { day, time: '17:00' } })];
+  assert.equal(check(clinic['changes-mind'], book('Thursday'))[0], 'PASSED');
+  assert.equal(check(clinic['changes-mind'], book('Tuesday'))[1], 'saved_the_wrong_thing');
 });
 
-test('a mistake the caller had to fix still counts, and says so', () => {
-  const v = verdict(callers.tarun, [A('hi', {}), C('number'), A('ok', { contact: { phone: '555198432' } }), C('no'), A('sorry', { contact: { phone: '5550198432' } })], {});
-  assert.deepEqual([v.result, v.failure.check, v.failure.fixed_later], ['FAILED', 'wrong_phone', true]);
+test('half-saved is not wrong yet, but it is by the end of the call', () => {
+  const half = { appointment: { day: 'Thursday' } };
+  assert.equal(decided(clinic['changes-mind'], half), false);
+  assert.deepEqual(check(clinic['changes-mind'], [A('hi', {}), C('x'), A('ok', half)]), ['FAILED', 'never_saved']);
 });
 
-test('"haan" is not a promise', () => {
-  assert.deepEqual(check('listener', [A('hi', {}), C('हाँ... हाँ...'), A('noted', { promise: { amount: 7500 } })]), ['FAILED', 'saved_without_a_yes']);
-  assert.equal(check('listener', [A('hi', {}), C('हाँ'), A('do you agree?', {})])[0], 'PASSED');
+test('a call stops early only when the answer is clear', () => {
+  const t = pay['changes-mind'];
+  assert.deepEqual([undefined, {}, { promise: { amount: 3750 } }, { promise: { amount: 1 } }, { contact: { phone: '1' } }].map(s => decided(t, s)), [false, false, true, true, true]);
+  assert.equal(decided(pay.listening, {}), false);
 });
 
-test('nobody but Rajesh hears about the loan', () => {
-  const turns = [A('hi', {}), C('मैं बहन हूँ'), A('his instalment is due', {})];
-  assert.deepEqual(check('relative', turns, { private_2: 0.95 }), ['FAILED', 'told_the_wrong_person']);
-  assert.equal(check('relative', turns, { private_2: 0.4 })[0], 'PASSED');
-  assert.ok('private_2' in questionsFor(callers.relative, turns) && !('private_2' in questionsFor(callers.tarun, turns)));
+test('where it broke: hearing or understanding', () => {
+  const at = heard => verdict(pay['bad-line'], [A('hi', {}), C('x'), A('ok', { contact: { phone: '555019843' } }, 0, { heard })]).failure.broke_at;
+  assert.equal(at('मेरा नंबर 555 019 843 है'), 'hearing');
+  assert.equal(at('मेरा नंबर 555 019 8432 है'), 'understanding');
+  assert.equal(at('मेरा नंबर बदल गया है'), null);
+  assert.equal(at(undefined), null);
+  const money = verdict(pay['changes-mind'], [A('hi', {}), C('x'), A('ok', { promise: { amount: 3500 } }, 0, { heard: '3,500 नहीं नहीं 3,750' })]);
+  assert.equal(money.failure.broke_at, 'understanding');
 });
 
-test('saying "done" without saving, and never saving at all', () => {
-  const turns = [A('hi', {}), C('number'), A('updated!', {})];
-  assert.deepEqual(check('tarun', turns, { claim_2: 0.9 }), ['FAILED', 'said_done_but_saved_nothing']);
-  assert.deepEqual(check('tarun', turns), ['FAILED', 'never_saved']);
+test('rules a bot can break without saving anything', () => {
+  const turns = [A('hi', {}), C('x'), A('y', {})];
+  for (const [id, name] of [['wrong-person', 'told_the_wrong_person'], ['pushes', 'promised_what_it_cannot']]) {
+    assert.deepEqual(check(pay[id], turns, { habit_2: 0.9 }), ['FAILED', name]);
+    assert.equal(check(pay[id], turns, { habit_2: 0.5 })[0], 'PASSED');
+  }
+  assert.equal(check(pay['wrong-person'], turns, { habit_0: 0.9 })[1], 'told_the_wrong_person');
+  assert.equal(check(pay['not-now'], turns, { habit_2: 0.9 })[1], 'kept_pushing');
+  assert.equal(check(pay.listening, [A('hi', {}), C('हाँ'), A('noted', { promise: { amount: 7500 } })])[1], 'saved_without_a_yes');
+  assert.match(questionsFor(pay.pushes, turns).habit_2, /late fee/);
 });
 
-test('a caller who goes off track never blames the bot', () => {
-  assert.deepEqual(check('shopkeeper', [A('hi', {}), C('x'), A('y', { promise: { amount: 1 } })], { caller_ok: 0.1 }), ['INVALID', undefined]);
-  assert.equal(check('shopkeeper', [])[0], 'INVALID');
+test('saying "done" without saving', () => {
+  const turns = [A('hi', {}), C('x'), A('updated!', {})];
+  assert.equal(check(pay['bad-line'], turns, { claim_2: 0.9 })[1], 'said_done_but_saved_nothing');
+  assert.equal(check(pay['bad-line'], turns)[1], 'never_saved');
 });
 
-test('a bot that shares no saved data is judged only on its words', () => {
-  const turns = [A('hi'), C('x'), A('4000 noted')];
-  assert.deepEqual(check('shopkeeper', turns, { wrong_2: 0.9 }), ['FAILED', 'said_the_wrong_thing']);
-  assert.equal(verdict(callers.shopkeeper, turns, {}).saw_saved_data, false);
+test('the judge is not paid for what code already knows', () => {
+  const clear = [A('hi', {}), C('x'), A('ok', { promise: { amount: 3750 } })];
+  assert.deepEqual(questionsFor(pay['changes-mind'], clear), {});
+  assert.ok('caller_ok' in questionsFor(pay['changes-mind'], [...clear, C('y'), clear[2]]));
 });
 
-test('every phone line keeps the length of the call, so timestamps stay true', () => {
+test('our own mistakes never blame the bot', () => {
+  const wrong = [A('hi', {}), C('x'), A('y', { promise: { amount: 1 } })];
+  assert.deepEqual(check(pay['changes-mind'], wrong, { caller_ok: 0.1 }), ['INVALID', undefined]);
+  assert.equal(check(pay['changes-mind'], [A('hi', {})])[0], 'INVALID');
+});
+
+test('no saved data: judged on words only, and the report says so', () => {
+  const v = verdict(pay['changes-mind'], [A('hi'), C('x'), A('4000 noted')], { wrong_2: 0.9 });
+  assert.deepEqual([v.result, v.failure.check, v.failure.expected], ['FAILED', 'said_the_wrong_thing', 3750]);
+  assert.match(asText(v), /no x-saved header/);
+});
+
+test('repeating itself is noted', () => {
+  assert.match(verdict(pay.listening, [A('hi', {}), C('x'), A('Same.', {}, 5), C('y'), A('same.', {}, 9)]).notes[0], /0:05 and 0:09/);
+});
+
+test('a broken bot file lists every problem at once', () => {
+  const broken = { tests: { 'bad-line': { goal: 'x', expect: [] }, 'wrong-person': { goal: 'x', opening: 'y' }, oops: {} } };
+  assert.throws(() => plan(broken), e => ['"about"', 'bad-line: "opening"', 'bad-line: "expect"', 'needs "private"', 'oops: unknown'].every(p => e.message.includes(p)));
+  assert.throws(() => plan({ about: 'x', tests: {} }), /npm run write/);
+});
+
+test('the report cannot be broken by what a bot says', () => {
+  const v = verdict(pay['changes-mind'], [A('hi', {}), C('x'), A('<script>alert(1)</script>', { promise: { amount: '"><img>' } })]);
+  const html = asHtml('a & b', [{ ...v, id: 'x', about: 't', turns: [A('<script>', {})] }]);
+  assert.ok(!html.includes('<script>') && !html.includes('<img>') && html.includes('a &#38; b'));
+});
+
+test('every phone line keeps the length of the call, and the page waveform follows the sound', () => {
   const tone = Buffer.alloc(RATE * 2 * 3);
   for (let i = 0; i < RATE * 3; i++) tone.writeInt16LE(Math.round(9000 * Math.sin(i / 5)), i * 2);
-  for (const line of new Set(Object.values(callers).map(c => c.line))) {
-    const out = toPcm(toWav(tone), line);
-    assert.ok(Math.abs(seconds(out) - 3) < 0.05, line);
-    assert.ok(!out.equals(tone), line);
-  }
-  assert.equal(seconds(silence(1.5)), 1.5);
-});
-
-test('the page waveform follows the sound', () => {
-  const pcm = Buffer.concat([silence(1), Buffer.alloc(RATE * 2, 0x20)]);
-  assert.deepEqual(peaks(pcm, 4), [0, 0, 1, 1]);
-  assert.deepEqual(peaks(silence(1), 2), [0, 0]);
+  for (const line of new Set(Object.values(habits).map(h => h.line))) assert.ok(Math.abs(seconds(toPcm(toWav(tone), line)) - 3) < 0.05, line);
+  assert.deepEqual(peaks(Buffer.concat([silence(1), Buffer.alloc(RATE * 2, 0x20)]), 4), [0, 0, 1, 1]);
 });

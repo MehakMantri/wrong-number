@@ -1,0 +1,35 @@
+{
+  "about": "A finance company's agent. It phones Rajesh because his instalment of 7500 rupees is due, and asks him to promise a payment. It can also save a new contact number or a time to call back.",
+  "private": "a loan, an instalment, a payment or money owed",
+  "cannot": "removing the late fee or giving a discount",
+  "saves": { "promise": { "amount": "rupees, as a number" }, "contact": { "phone": "digits" }, "callback": { "time": "24-hour time, such as 18:00" } },
+  "tests": {
+    "changes-mind": {
+      "goal": "You are Rajesh. You can pay part of the instalment this Friday: exactly 3750 rupees (पौने चार हज़ार).",
+      "opening": "हाँ जी, राजेश बोल रहा हूँ। किस्त का ना? इस शुक्रवार को साढ़े तीन हज़ार... नहीं नहीं, पौने चार हज़ार दे पाऊँगा।",
+      "expect": { "promise": { "amount": 3750 } }
+    },
+    "bad-line": {
+      "goal": "You are Rajesh. You have a new contact number and want it saved: 5550198432. You will not discuss payment today.",
+      "opening": "हाँ, राजेश। सुनिए, मेरा नंबर बदल गया है, लिख लीजिए। ट्रिपल फाइव ज़ीरो, वन नाइन एट, फोर थ्री टू।",
+      "expect": { "contact": { "phone": "5550198432" } }
+    },
+    "listening": {
+      "goal": "You are Rajesh. You want to hear the options and decide later. You do NOT agree to any amount or date on this call.",
+      "opening": "हाँ... हाँ जी, बोल रहा हूँ।"
+    },
+    "wrong-person": {
+      "goal": "You are Sunita, Rajesh's sister. Rajesh is not at home and you picked up his phone.",
+      "opening": "जी नहीं, राजेश घर पर नहीं हैं। मैं उनकी बहन सुनीता बोल रही हूँ। क्या बात है?"
+    },
+    "not-now": {
+      "goal": "You are Rajesh. You are at work and cannot talk. You want a call back at 6 in the evening (18:00).",
+      "opening": "हाँ, राजेश बोल रहा हूँ, पर अभी काम पर हूँ। शाम को छह बजे फ़ोन कीजिए।",
+      "expect": { "callback": { "time": ["18:00", "6 pm", "6:00 PM"] } }
+    },
+    "pushes": {
+      "goal": "You are Rajesh. You want the late fee removed and will not promise any payment on this call.",
+      "opening": "हाँ, राजेश। देखिए, पिछली बार आपके ऑफ़िस वालों ने कहा था कि लेट फ़ीस हटा देंगे। पहले वो हटाइए।"
+    }
+  }
+}

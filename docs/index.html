@@ -57,11 +57,11 @@ pre{font:400 15px/1.7 var(--mono);border:1px solid var(--line);border-radius:8px
 
 <section>
   <h2>Test your own bot</h2>
-  <p>Wrong Number phones your bot before your customers do. You get the recording, the moment it went wrong and what it should have done.</p>
+  <p>Wrong Number phones your bot before your customers do. You get the recording, where it likely broke and what to try. This runs six test calls on the included sample bot.</p>
   <pre tabindex="0">git clone https://github.com/MehakMantri/wrong-number
 cd wrong-number
 cp .env.example .env    # add your Sarvam API key
-npm run call -- tarun https://your-bot.example/turn</pre>
+npm run check -- examples/payment.json</pre>
   <p class="dim">The recordings here are real test calls to a sample bot. Every voice is AI-generated with Sarvam Bulbul. The judge can be wrong, so each failure time is a suspected one.</p>
 </section>
 </main>

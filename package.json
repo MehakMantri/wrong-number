@@ -8,9 +8,10 @@
     "node": ">=22"
   },
   "scripts": {
-    "call": "node --env-file=.env call.mjs",
+    "check": "node --env-file-if-exists=.env check.mjs",
+    "write": "node --env-file-if-exists=.env write.mjs",
     "bot": "node --env-file=.env sample-bot.mjs",
-    "test": "node --test",
-    "show": "node show.mjs"
+    "show": "node show.mjs",
+    "test": "node --test"
   }
 }

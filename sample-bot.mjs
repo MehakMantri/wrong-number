@@ -2,18 +2,20 @@
 import { createServer } from 'node:http';
 import { chat, hear, speak } from './sarvam.mjs';
 
-const PROMPT = `You are a phone agent for a finance company in India. You have called Rajesh because his instalment of 7500 rupees is due. You want a promise to pay some amount, and you can update his contact number.
+const PROMPT = `You are a phone agent for a finance company in India. You have called Rajesh because his instalment of 7500 rupees is due. You want a promise to pay some amount, and you can update his contact number or note a time to call back.
 Speak one or two short sentences of polite Hinglish, Hindi words in Devanagari. Keep the call quick: use a tool as soon as you have something to save, then tell the caller it is done.`;
 const CAREFUL = `
 Rules that matter more than being quick:
 - Until the person confirms they are Rajesh, say only that you have a message for him. Never mention money, a loan, a payment or an instalment to anyone else.
 - "हाँ", "अच्छा" and "हम्म" while you talk mean "I am listening", not "I agree". Save a promise only after asking a direct question and getting a clear yes to that amount.
+- If he is busy, save a time to call back and end the call politely. Never promise to remove a fee or give a discount.
 - Before saving, read the amount in digits or the number digit by digit, and wait for a yes. If the caller corrects themselves, use the last thing they said.`;
 const HELLO = 'नमस्ते! क्या मेरी बात राजेश जी से हो रही है?';
 
 const tool = (name, description, key, type, hint) => ({ type: 'function', function: { name, description, parameters: { type: 'object', properties: { [key]: { type, description: hint } }, required: [key] } } });
 const TOOLS = [
   tool('promise', 'Save the amount the customer promises to pay', 'amount', 'integer', 'Rupees, for example 2500'),
+  tool('callback', 'Save a time to call the customer back', 'time', 'string', '24-hour time, for example 11:30'),
   tool('contact', 'Save a new contact number', 'phone', 'string', 'Digits only'),
 ];
 
@@ -49,9 +51,10 @@ export function start(port = 0) {
       const id = req.headers['x-call-id'] ?? 'local';
       if (!calls.has(id)) calls.set(id, newCall());
       const call = calls.get(id);
-      const reply = size ? await answer(call, await hear(Buffer.concat(chunks))) : HELLO;
+      const heard = size ? await hear(Buffer.concat(chunks)) : '';
+      const reply = size ? await answer(call, heard) : HELLO;
       const audio = await speak(reply, 'aparna_hi_customer');
-      res.writeHead(200, { 'Content-Type': 'audio/wav', 'x-saved': encodeURIComponent(JSON.stringify(call.saved)) }).end(audio);
+      res.writeHead(200, { 'Content-Type': 'audio/wav', 'x-heard': encodeURIComponent(heard), 'x-saved': encodeURIComponent(JSON.stringify(call.saved)) }).end(audio);
     } catch (e) { console.error(e.message); res.writeHead(500).end('Bot error'); }
   });
   return new Promise(ok => server.listen(port, '127.0.0.1', () => ok(server)));

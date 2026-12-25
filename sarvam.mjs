@@ -1,5 +1,12 @@
 // The four Sarvam calls this project makes.
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+
+let requests = 0;
+export const requestsUsed = () => requests;
+
 async function post(path, body, json = true, tries = 5) {
+  requests++;
   const res = await fetch(`https://api.sarvam.ai${path}`, {
     method: 'POST',
     headers: { 'api-subscription-key': process.env.SARVAM_API_KEY, ...(json && { 'Content-Type': 'application/json' }) },
@@ -23,17 +30,24 @@ export async function hear(wav, language = 'hi-IN') {
   return (await post('/speech-to-text', form, false)).transcript?.trim() ?? '';
 }
 
+// The same words in the same voice are paid for once, then read from .cache/.
 export async function speak(text, speaker, language = 'hi-IN', pace = 1) {
+  const file = `.cache/${createHash('sha256').update(JSON.stringify([text, speaker, language, pace])).digest('hex')}.wav`;
+  const cached = await readFile(file).catch(() => null);
+  if (cached) return cached;
   const { audios } = await post('/text-to-speech', {
     text, speaker, pace, language_code: language, model: 'bulbul:v4-flash', speech_sample_rate: 16000,
   });
-  return Buffer.from(audios[0], 'base64');
+  const wav = Buffer.from(audios[0], 'base64');
+  await mkdir('.cache', { recursive: true });
+  await writeFile(file, wav);
+  return wav;
 }
 
 // Plain chat uses the conversational model. Tool calls use the full model with its slow reasoning switched off.
-export async function chat(messages, { temperature = 0.6, tools } = {}) {
+export async function chat(messages, { temperature = 0.6, tools, max_tokens = 200 } = {}) {
   const { choices } = await post('/v2/chat/completions', {
-    messages, temperature, max_tokens: 200,
+    messages, temperature, max_tokens,
     ...(tools ? { model: 'sarvam-105b', reasoning_effort: null, tools, tool_choice: 'auto' } : { model: 'sarvam-105b-conversations' }),
   });
   return choices[0].message;
