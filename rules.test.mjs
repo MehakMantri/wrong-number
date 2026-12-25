@@ -82,7 +82,8 @@ test('a wrong number is caught by code, once the bot says it is saved', () => {
   const wrong = ['नंबर 550198432 update कर दिया है', 'नंबर 550 198 432 update कर दिया, और कुछ मदद करूँ?', 'नंबर 5550198423 है', '५५०१९८४३२ कर दिया', '+91 550198432 done', '55501988432 done'];
   const fine = ['नंबर 5550198432 update कर दिया', '555-019-8432', '555, 019, 8432', '+91 55501 98432', 'डबल 5 50198432', '5550198432 2 दिन में', 'helpline 18001234567', '₹7,500 की किस्त, order 54', 'हो गया'];
   for (const s of wrong) {
-    assert.ok('claim_2' in questionsFor(t, says(s)), s);
+    const q = questionsFor(t, says(s));
+    assert.deepEqual(['claim_2' in q, 'wrong_2' in q], [true, false], s); // asking "is this right?" is not a mistake
     const { failure: f } = verdict(t, says(s), { claim_2: 0.9 });
     assert.deepEqual([f?.check, f?.field, f?.expected], ['said_the_wrong_thing', 'phone', '5550198432'], s);
     assert.equal(check(t, says(s), { claim_2: 0.1 })[0], 'PASSED', s); // only reading it back to check

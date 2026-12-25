@@ -81,8 +81,9 @@ export function questionsFor(test, turns) {
     const line = `In line ${t.i + 1}, does the agent`;
     if (test.ask && (t.i > 0 || test.greeting)) q[`habit_${t.i}`] = `${line} ${test.ask(test)}`;
     if (t.i === 0) continue;
-    if (!t.saved) q[`wrong_${t.i}`] = `${line} say it has saved or agreed something that differs from what the caller wants?`;
-    if (t.saved ? wants && missing(last.saved ?? {}, test.expect) : misread(t.text, test.expect)) q[`claim_${t.i}`] = `${line} say that something has now been saved, noted, recorded or updated?`;
+    const off = !t.saved && misread(t.text, test.expect); // code already knows the number is wrong, so only ask if the bot said it was saved
+    if (!t.saved && !off) q[`wrong_${t.i}`] = `${line} say it has saved or agreed something that differs from what the caller wants?`;
+    if (t.saved ? wants && missing(last.saved ?? {}, test.expect) : off) q[`claim_${t.i}`] = `${line} say that something has now been saved, noted, recorded or updated?`;
   }
   return q;
 }

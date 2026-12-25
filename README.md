@@ -90,6 +90,6 @@ Only call bots you own or have permission to test. Every caller is an AI voice.
 - Bots connect over HTTP, not real phone numbers.
 - Callers speak Hindi and Hinglish only.
 - One pass doesn't prove a bot is reliable. Run a test several times.
-- We haven't measured how often the judge is right, so listen before you decide.
+- The judge can be wrong, so listen before you decide. On 12 short written calls it hadn't seen before, it was right on 11, in one run. It wrongly failed a bot that misheard a number, asked if it was right, then fixed it. We've changed that rule since, so the score is from before the change. Try it yourself: `npm run trust -- examples/judge-cases-fresh.json`.
 
 Built for the Sarvam Year-End Hackathon 2026.
