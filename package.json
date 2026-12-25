@@ -1,12 +1,13 @@
 {
-  "name": "bolke-dikha",
+  "name": "wrong-number",
   "version": "0.1.0",
-  "description": "30 seconds in your mother tongue. Three English words and you're out.",
+  "description": "Live callers that try to break your voice agent.",
   "type": "module",
   "private": true,
   "engines": { "node": ">=22" },
   "scripts": {
-    "beep": "node --env-file=.env beep.mjs",
+    "call": "node --env-file=.env call.mjs",
+    "bot": "node --env-file=.env sample-bot.mjs",
     "test": "node --test"
   }
 }

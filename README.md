@@ -1,41 +1,64 @@
-# Bolke Dikha
+# Wrong Number
 
-**Talk in your mother tongue for 30 seconds. Every English word gets beeped. Three beeps and you're out.**
+**Live callers that try to break your voice agent.**
 
-> You: "Meri Hindi perfect hai."
-> Beep Babu: "Meri Hindi **BEEEEP** hai."
+A real call from this repo, to its own sample bot:
 
-Many of us can't finish a sentence in our own language without borrowing English. Beep Babu, a very dramatic censor officer, turns getting those words back into a game.
+> **Tarun, on a train:** मेरी डिलीवरी का फोन नंबर बदलकर 98 76 50 करना है।
+> **Agent:** जी, आपका number **97650** update कर दिया गया है।
+>
+> `FAILED at 0:13: wrong_detail (96% sure)`
 
-Built for the Sarvam Year-End Hackathon, December 2026.
+The bot was polite, quick and wrong. Wrong Number finds that moment before a customer does.
 
-## How the game will work
+## How it works
 
-1. Draw a card, such as "Explain your job to your Nani".
-2. Talk for up to 30 seconds.
-3. Watch the replay in your own voice, with the English beeped out.
-4. Score one point for every clean word before the third beep.
-5. Revenge round: learn everyday words for the ones you missed, then use them.
-6. Send a friend the same card and dare them to beat you.
+1. An AI caller phones your bot. It has a goal, a habit and a bad phone line.
+2. It listens to what your bot actually says and reacts. Only the caller's goal and habits are written in advance.
+3. A judge checks every agent reply and marks the first second the call went wrong.
+4. You get the recording, the transcript and the verdict in `calls/`.
 
-Common words like "train" and "phone" are allowed. English isn't bad; this is about finding your own words again.
+| Caller | What makes the call hard |
+|---|---|
+| `sharma` | Says the wrong order number, then corrects it |
+| `kitchen` | Talks to someone at home over a pressure cooker |
+| `signal` | Gives a phone number once, on a line that keeps dropping |
 
-## Status: day 1
+The judge looks for three things: an action nobody asked for, a wrong number or amount, and a change made without confirming it.
 
-Working on the core: a command-line script that sends a clip to Saaras, finds the English words, scores the round and writes a beeped replay. The scoring and beeping have tests. Tuning on real voices and the web game come next.
+## Try it
 
-## Sarvam products
+You need Node 22+, ffmpeg and a [Sarvam API key](https://dashboard.sarvam.ai).
 
-- **Saaras v4** (in the code): `codemix` mode writes English words in Latin script, and word timestamps say where to beep.
-- **Sarvam 105B** (planned): everyday alternatives and revenge cards.
-- **Bulbul** (planned): Beep Babu's voice.
-
-## Run it
-
-You need Node 22+, [ffmpeg](https://ffmpeg.org) and a Sarvam API key.
-
-```sh
-cp .env.example .env   # then add your key
-npm run beep -- clip.m4a hi-IN
-npm test
+```bash
+cp .env.example .env              # add your SARVAM_API_KEY
+npm run call -- kitchen            # calls the sample bot
+CAREFUL=1 npm run call -- kitchen  # same bot, told to confirm first
+npm test                           # no API key needed
 ```
+
+## Test your own bot
+
+```bash
+npm run call -- sharma https://your-bot.example/turn
+```
+
+Your bot needs one HTTP endpoint. We `POST` the caller's audio as WAV, with an `x-call-id` header, and you answer with audio in any format ffmpeg can read. An empty body means the call has just connected, so say hello.
+
+Only call bots you own or have permission to test. Every caller voice is AI-generated.
+
+## Built with Sarvam
+
+- **Sarvam 105B** decides what the caller says next, and runs the sample bot
+- **Bulbul v4** gives them both a voice
+- **Saaras v4** is how they hear each other
+- **Sarvam Prism** judges each reply
+
+## Not there yet
+
+- Calls take turns. Callers can't interrupt mid-sentence yet.
+- Bots connect over HTTP, not real phone numbers.
+- Calls are in Hindi and Hinglish only.
+- The judge can be wrong, so listen to the recording before you trust a verdict.
+
+Built for the Sarvam Year-End Hackathon 2026.
