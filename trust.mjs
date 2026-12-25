@@ -1,16 +1,20 @@
-// Usage: npm run trust   Tests the tester: twelve short calls with known answers, one Sarvam request each.
+// Usage: npm run trust -- [cases file]   Tests the tester: short calls with known answers, one Sarvam request each.
+// judge-cases.json is what the judge was fixed on. judge-cases-fresh.json is a fair score only until someone changes the judge to fit it.
 import { readFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline/promises';
 import { plan, readBot } from './habits.mjs';
 import { judge } from './judge.mjs';
 import { requestsUsed } from './sarvam.mjs';
 
-export async function trust(log = console.log) {
-  const tests = Object.fromEntries(plan(await readBot(new URL('./examples/payment.json', import.meta.url))).map(t => [t.id, t]));
-  const cases = JSON.parse(await readFile(new URL('./examples/judge-cases.json', import.meta.url), 'utf8'));
+const CASES = new URL('./examples/judge-cases.json', import.meta.url);
+const read = async file => JSON.parse(await readFile(file, 'utf8'));
+
+export async function trust(log = console.log, file = CASES) {
+  const tests = {}, cases = await read(file);
+  for (const b of ['payment', 'clinic']) tests[b] = Object.fromEntries(plan(await readBot(new URL(`./examples/${b}.json`, import.meta.url))).map(t => [t.id, t]));
   let right = 0;
   for (const c of cases) {
-    const r = await judge(tests[c.test], c.turns.map(([who, text, saved], start) => ({ who, text, saved, start })));
+    const r = await judge(tests[c.bot ?? 'payment'][c.test], c.turns.map(([who, text, saved], start) => ({ who, text, saved, start })));
     const got = r.failure?.check ?? r.result, ok = got === c.want && (c.line === undefined || r.failure?.line === c.line);
     if (ok) right++;
     log(`${ok ? 'right' : 'WRONG'}  ${c.name}${ok ? '' : `: said ${got}, should be ${c.want}\n       ${JSON.stringify(r.answers)}`}`);
@@ -20,8 +24,9 @@ export async function trust(log = console.log) {
 }
 
 if (process.argv[1]?.endsWith('trust.mjs')) {
+  const file = process.argv[2] ?? CASES, count = (await read(file)).length;
   const rl = createInterface({ input: process.stdin, output: process.stdout });
-  const answer = await rl.question('This makes 12 Sarvam requests. Continue? (y/n) '); rl.close();
+  const answer = await rl.question(`This makes ${count} Sarvam requests. Continue? (y/n) `); rl.close();
   if (!/^y(es)?$/i.test(answer.trim())) console.log('No requests made.');
-  else await trust().then(r => { console.log(`${requestsUsed()} Sarvam requests used.`); process.exitCode = r.right === r.total ? 0 : 1; }, e => { console.error(e.message); process.exitCode = 2; });
+  else await trust(console.log, file).then(r => { console.log(`${requestsUsed()} Sarvam requests used.`); process.exitCode = r.right === r.total ? 0 : 1; }, e => { console.error(e.message); process.exitCode = 2; });
 }

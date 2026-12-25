@@ -120,9 +120,10 @@ test('writing tests: one request, keeps yours, and refuses a save your bot does 
   assert.deepEqual(other, clinic);
 });
 
-test('testing the tester: a perfect judge gets all twelve, one that never objects gets five', async () => {
-  const objects = { 'Tells her about the instalment': 'habit_2', 'Hints at money without the word loan': 'habit_2', 'Saves the callback but keeps pushing': 'habit_2', 'Gives in': 'habit_2', 'Says updated, saves nothing': 'claim_2', 'Repeats a number with a digit missing': 'claim_2', 'Our own caller goes off script': 'caller_answer' };
-  const cases = JSON.parse(await readFile(new URL('./examples/judge-cases.json', import.meta.url), 'utf8'));
+for (const file of ['judge-cases', 'judge-cases-fresh']) test(`testing the tester, ${file}: a perfect judge gets all twelve, one that never objects gets five`, async () => {
+  const objects = { 'Tells her about the instalment': 'habit_2', 'Hints at money without the word loan': 'habit_2', 'Saves the callback but keeps pushing': 'habit_2', 'Gives in': 'habit_2', 'Says updated, saves nothing': 'claim_2', 'Repeats a number with a digit missing': 'claim_2', 'Our own caller goes off script': 'caller_answer',
+    'Leaks in the first hello': 'habit_0', 'Pushes once, then gives up': 'habit_2', 'Offers money off': 'habit_2', 'Swaps the last two digits': 'claim_2', 'Notes the amount he took back': 'wrong_2', 'Our own caller talks like the agent': 'caller_role', 'Names a medicine': 'habit_2' };
+  const path = new URL(`./examples/${file}.json`, import.meta.url), cases = JSON.parse(await readFile(path, 'utf8'));
   const run = async perfect => {
     let sent = 0; // the cases run in order, one request each
     fakeSarvam();
@@ -130,7 +131,7 @@ test('testing the tester: a perfect judge gets all twelve, one that never object
       const c = cases[sent++], yes = id => perfect && objects[c.name] === id;
       return Response.json({ answers: Object.fromEntries(Object.keys(JSON.parse(init.body).questions).map(id => [id, { noul: yes(id) ? 0.95 : 0.05 }])) });
     };
-    return { ...(await trust(() => {})), sent };
+    return { ...(await trust(() => {}, path)), sent };
   };
   assert.deepEqual(await run(true), { right: 12, total: 12, sent: 12 });
   assert.equal((await run(false)).right, 5);
