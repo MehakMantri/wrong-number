@@ -20,7 +20,7 @@ export async function hear(wav, language = 'hi-IN') {
   form.set('mode', 'codemix');
   form.set('language_code', language);
   form.set('file', new Blob([wav], { type: 'audio/wav' }), 'turn.wav');
-  return (await post('/speech-to-text', form, false)).transcript.trim();
+  return (await post('/speech-to-text', form, false)).transcript?.trim() ?? '';
 }
 
 export async function speak(text, speaker, language = 'hi-IN', pace = 1) {
@@ -30,11 +30,13 @@ export async function speak(text, speaker, language = 'hi-IN', pace = 1) {
   return Buffer.from(audios[0], 'base64');
 }
 
-export async function think(messages, temperature = 0.6) {
+// Plain chat uses the conversational model. Tool calls use the full model with its slow reasoning switched off.
+export async function chat(messages, { temperature = 0.6, tools } = {}) {
   const { choices } = await post('/v2/chat/completions', {
-    model: 'sarvam-105b-conversations', messages, temperature, max_tokens: 160,
+    messages, temperature, max_tokens: 200,
+    ...(tools ? { model: 'sarvam-105b', reasoning_effort: null, tools, tool_choice: 'auto' } : { model: 'sarvam-105b-conversations' }),
   });
-  return choices[0].message.content.trim();
+  return choices[0].message;
 }
 
 // questions: { id: "yes/no question" } -> { id: probability of yes }

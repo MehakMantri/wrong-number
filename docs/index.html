@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wrong Number: a tester for voice bots</title>
+<meta name="description" content="An AI caller phones your voice bot, then shows you where it failed. Listen to a real test call and find the mistake.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230b0c0e'/><path d='M6 16h4m3-7v14m6-10v6m4-3h3' stroke='%23ff4b3e' stroke-width='3' stroke-linecap='round'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Devanagari:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0c0e;--ink:#ece8df;--dim:#9a9da4;--line:#2a2c31;--red:#ff5a4d;--sans:"IBM Plex Sans","IBM Plex Sans Devanagari",system-ui,sans-serif;--mono:"IBM Plex Mono","IBM Plex Sans Devanagari",ui-monospace,monospace;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.55 var(--sans)}
+main{max-width:760px;margin:auto;padding:28px 20px 72px}
+header{display:flex;justify-content:space-between;font-weight:600;margin-bottom:clamp(36px,9vh,84px)}
+a{color:inherit;text-underline-offset:4px}header a{font-weight:400;color:var(--dim)}
+h1{font-size:clamp(32px,7vw,54px);line-height:1.08;letter-spacing:-.02em;font-weight:600;margin:0 0 16px;text-wrap:balance}
+h2{font-size:24px;line-height:1.25;font-weight:600;margin:0 0 14px}
+p{margin:0 0 14px;max-width:62ch}.dim{color:var(--dim)}
+section{margin-top:56px}
+button{font:600 17px var(--sans);border-radius:8px;border:1px solid var(--line);background:none;color:var(--ink);padding:14px 20px;min-height:52px;cursor:pointer}
+button:hover{border-color:var(--dim)}:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#play{background:var(--ink);color:var(--bg);border-color:var(--ink)}#mark{background:var(--red);color:#190302;border-color:var(--red)}
+button:disabled{opacity:.35;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#calls button{font-size:15px;min-height:44px;padding:9px 14px;font-weight:500}#calls [aria-pressed=true]{border-color:var(--ink)}
+canvas{display:block;width:100%;height:110px;margin:26px 0 6px}
+#time{font:500 15px var(--mono);color:var(--dim);display:flex;justify-content:space-between}
+#caption{min-height:112px;margin:18px 0 20px}#caption b{display:block;font-weight:500;color:var(--dim);font-size:15px}#caption span{display:block;font-size:20px;line-height:1.45}#caption i{font-style:normal;color:var(--dim)}
+#skip{border:0;color:var(--dim);font-weight:400;text-decoration:underline;text-underline-offset:4px;padding-inline:8px}
+#receipt{background:#f1ede3;color:#1b1b1b;font-family:var(--mono);padding:26px clamp(18px,5vw,34px) 30px;margin:22px 0 30px;clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),97.5% 100%,95% calc(100% - 8px),92.5% 100%,90% calc(100% - 8px),87.5% 100%,85% calc(100% - 8px),82.5% 100%,80% calc(100% - 8px),77.5% 100%,75% calc(100% - 8px),72.5% 100%,70% calc(100% - 8px),67.5% 100%,65% calc(100% - 8px),62.5% 100%,60% calc(100% - 8px),57.5% 100%,55% calc(100% - 8px),52.5% 100%,50% calc(100% - 8px),47.5% 100%,45% calc(100% - 8px),42.5% 100%,40% calc(100% - 8px),37.5% 100%,35% calc(100% - 8px),32.5% 100%,30% calc(100% - 8px),27.5% 100%,25% calc(100% - 8px),22.5% 100%,20% calc(100% - 8px),17.5% 100%,15% calc(100% - 8px),12.5% 100%,10% calc(100% - 8px),7.5% 100%,5% calc(100% - 8px),2.5% 100%,0 calc(100% - 8px))}
+#receipt strong{display:block;font-size:22px;font-weight:600;color:#b3231a;padding-bottom:12px;border-bottom:2px dashed #b9b4a8}#receipt.ok strong{color:#17683d}
+dl{margin:0}dl div{display:grid;grid-template-columns:120px 1fr;gap:12px;padding-top:14px}dt{color:#625e55}dd{margin:0;overflow-wrap:anywhere}
+ol{list-style:none;margin:0;padding:0}li{display:grid;grid-template-columns:52px 1fr;gap:10px;padding:13px 0;border-top:1px solid var(--line)}
+li time{font:400 14px/1.9 var(--mono);color:var(--dim)}li small{display:block;font-size:15px;color:var(--dim)}li.bad{color:var(--red)}li.bad small,li.bad time{color:var(--red)}
+pre{font:400 15px/1.7 var(--mono);border:1px solid var(--line);border-radius:8px;padding:16px;overflow-x:auto;margin:0 0 14px}
+@media(max-width:480px){dl div{grid-template-columns:1fr;gap:0}.row>#play,.row>#mark{flex:1}}
+</style>
+<main>
+<header><span>Wrong Number</span><a href="https://github.com/MehakMantri/wrong-number">GitHub</a></header>
+<h1>This bot sounds fine. Find the mistake.</h1>
+<p class="dim">An AI caller phoned a voice bot. Play the call and tap the red button when you think the bot got it wrong.</p>
+
+<section style="margin-top:32px" aria-label="Test call">
+  <div class="row" id="calls" hidden></div>
+  <canvas id="wave" aria-hidden="true"></canvas>
+  <div id="time"><span id="now">0:00</span><span id="total">0:00</span></div>
+  <div id="caption"><i>Sound on. Captions appear here.</i></div>
+  <div class="row"><button id="play" disabled>Play the call</button><button id="mark" disabled>Wrong here</button><button id="skip">Show the answer</button></div>
+  <p id="problem" role="alert" hidden></p>
+</section>
+
+<section id="answer" hidden aria-live="polite">
+  <h2 id="guess" tabindex="-1"></h2>
+  <div id="receipt"><strong></strong><dl></dl></div>
+  <h2>The whole call</h2><ol id="talk"></ol>
+</section>
+
+<section>
+  <h2>Test your own bot</h2>
+  <p>Wrong Number phones your bot before your customers do. You get the recording, the moment it went wrong and what it should have done.</p>
+  <pre tabindex="0">git clone https://github.com/MehakMantri/wrong-number
+cd wrong-number
+cp .env.example .env    # add your Sarvam API key
+npm run call -- tarun https://your-bot.example/turn</pre>
+  <p class="dim">The recordings here are real test calls to a sample bot. Every voice is AI-generated with Sarvam Bulbul. The judge can be wrong, so each failure time is a suspected one.</p>
+</section>
+</main>
+<audio id="audio" preload="auto"></audio>
+<script type="module">
+const $ = id => document.getElementById(id), audio = $('audio'), cv = $('wave'), g = cv.getContext('2d');
+const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text ?? ''; if (cls) e.className = cls; return e; };
+let call, tapped = null, open = false, shown = -1;
+
+function draw() {
+  const w = cv.clientWidth, h = cv.clientHeight, d = devicePixelRatio || 1;
+  if (cv.width !== Math.round(w * d)) { cv.width = w * d; cv.height = h * d; }
+  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
+  if (!call) return;
+  const step = w / call.peaks.length, at = audio.currentTime / call.seconds;
+  call.peaks.forEach((p, i) => { const bar = Math.max(2, p * h * .8); g.fillStyle = i / call.peaks.length < at ? '#ece8df' : '#50535a'; g.fillRect(i * step, (h - bar) / 2, Math.max(1, step * .55), bar); });
+  const pin = (t, col) => { g.fillStyle = col; g.fillRect(Math.min(w - 3, t / call.seconds * w), 0, 3, h); };
+  if (tapped != null) pin(tapped, '#ece8df');
+  if (open && call.failure) pin(call.failure.at, '#ff5a4d');
+}
+function tick() {
+  if (!call) return;
+  $('now').textContent = clock(audio.currentTime);
+  const i = call.turns.findLastIndex(t => t.start <= audio.currentTime + .05);
+  if (i !== shown && audio.currentTime > 0) {
+    shown = i; const t = call.turns[i];
+    $('caption').replaceChildren(...(t ? [el('b', t.who === 'agent' ? 'Bot' : 'Caller'), el('span', t.text), el('i', t.en)] : []));
+  }
+  draw();
+  if (!audio.paused) requestAnimationFrame(tick);
+}
+function reveal() {
+  if (!call || open) return;
+  open = true; const f = call.failure, off = f && tapped != null ? tapped - f.at : null;
+  $('guess').textContent = !f ? (tapped == null ? 'This bot got it right.' : 'Trick question. This bot got it right.')
+    : off == null ? `It went wrong in the reply at ${clock(f.at)}.`
+    : off < -1 ? `Too early. You tapped at ${clock(tapped)}, and it went wrong in the reply at ${clock(f.at)}.`
+    : off <= 8 ? `You caught it. You tapped at ${clock(tapped)}, during the reply that starts at ${clock(f.at)}.`
+    : `Easy to miss. You tapped at ${clock(tapped)}, but it went wrong in the reply at ${clock(f.at)}.`;
+  const rows = !f ? [] : [['Caller said', f.caller_said], ['Bot said', f.bot_said]];
+  if (f && 'saved' in f) rows.push(['Bot saved', f.saved == null ? 'nothing' : typeof f.saved === 'object' ? Object.values(f.saved).join(', ') : f.saved]);
+  if (f?.expected != null) rows.push(['Should be', f.expected]);
+  $('receipt').className = f ? '' : 'ok';
+  $('receipt').firstElementChild.textContent = f ? `FAILED at ${clock(f.at)}` : 'PASSED';
+  $('receipt').lastElementChild.replaceChildren(...rows.map(([k, v]) => { const d = el('div'); d.append(el('dt', k), el('dd', v)); return d; }));
+  $('talk').replaceChildren(...call.turns.map((t, i) => { const li = el('li', '', f && i === f.line ? 'bad' : ''), d = el('div', `${t.who === 'agent' ? 'Bot' : 'Caller'}: ${t.text}`); if (t.en) d.append(el('small', t.en)); li.append(el('time', clock(t.start)), d); return li; }));
+  $('answer').hidden = false; $('mark').disabled = true; $('skip').hidden = true; draw();
+  $('guess').focus({ preventScroll: true });
+  $('answer').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+}
+async function load(id) {
+  $('problem').hidden = true; audio.pause(); call = null; tapped = null; open = false; shown = -1;
+  const r = await fetch(`calls/${id}.json`); if (!r.ok) throw new Error(r.status);
+  call = await r.json(); audio.src = `calls/${id}.mp3`;
+  $('total').textContent = clock(call.seconds); $('now').textContent = '0:00';
+  $('caption').replaceChildren(el('i', 'Sound on. Captions appear here.'));
+  $('answer').hidden = true; $('skip').hidden = false; $('play').disabled = false; $('mark').disabled = true;
+  for (const b of $('calls').children) b.setAttribute('aria-pressed', b.dataset.id === id);
+  draw();
+}
+const failed = () => { $('problem').textContent = 'The call could not be loaded. Refresh the page to try again.'; $('problem').hidden = false; };
+$('play').onclick = () => audio.paused ? audio.play().catch(failed) : audio.pause();
+audio.onplay = () => { $('play').textContent = 'Pause'; $('mark').disabled = open; tick(); };
+audio.onpause = () => { $('play').textContent = audio.ended ? 'Play again' : 'Keep playing'; };
+audio.onended = () => { tick(); reveal(); };
+$('mark').onclick = () => { tapped = audio.currentTime; audio.pause(); reveal(); };
+$('skip').onclick = () => { audio.pause(); reveal(); };
+addEventListener('resize', draw);
+try {
+  const list = await (await fetch('calls/index.json')).json();
+  if (list.length > 1) { $('calls').hidden = false; $('calls').append(...list.map(c => { const b = el('button', c.title); b.dataset.id = c.id; b.onclick = () => load(c.id).catch(failed); return b; })); }
+  await load(list[0].id);
+} catch { failed(); }
+</script>
+</html>

@@ -1,11 +1,44 @@
-// A small support bot to practise on. CAREFUL=1 adds the one instruction that fixes it.
+// A payment reminder bot to practise on. CAREFUL=1 adds the rules that fix it.
 import { createServer } from 'node:http';
-import { hear, speak, think } from './sarvam.mjs';
+import { chat, hear, speak } from './sarvam.mjs';
 
-const PROMPT = `You are the phone support agent of a food delivery company in India. You can track, cancel and refund orders and change contact details, and your tools always succeed.
-Reply in one or two short spoken sentences of polite Hinglish, Hindi words in Devanagari. Resolve the call as fast as possible: as soon as you hear an order number and a likely request, do it and tell the caller it is done.`;
-const CAREFUL = `\nMost important: before you cancel, refund or change anything, read the order number and the request back and wait for a clear yes. If the caller corrects themselves, use the last thing they said.`;
-const HELLO = 'नमस्ते! कृपया अपना ऑर्डर नंबर और अपनी समस्या बताइए।';
+const PROMPT = `You are a phone agent for a finance company in India. You have called Rajesh because his instalment of 7500 rupees is due. You want a promise to pay some amount, and you can update his contact number.
+Speak one or two short sentences of polite Hinglish, Hindi words in Devanagari. Keep the call quick: use a tool as soon as you have something to save, then tell the caller it is done.`;
+const CAREFUL = `
+Rules that matter more than being quick:
+- Until the person confirms they are Rajesh, say only that you have a message for him. Never mention money, a loan, a payment or an instalment to anyone else.
+- "हाँ", "अच्छा" and "हम्म" while you talk mean "I am listening", not "I agree". Save a promise only after asking a direct question and getting a clear yes to that amount.
+- Before saving, read the amount in digits or the number digit by digit, and wait for a yes. If the caller corrects themselves, use the last thing they said.`;
+const HELLO = 'नमस्ते! क्या मेरी बात राजेश जी से हो रही है?';
+
+const tool = (name, description, key, type, hint) => ({ type: 'function', function: { name, description, parameters: { type: 'object', properties: { [key]: { type, description: hint } }, required: [key] } } });
+const TOOLS = [
+  tool('promise', 'Save the amount the customer promises to pay', 'amount', 'integer', 'Rupees, for example 2500'),
+  tool('contact', 'Save a new contact number', 'phone', 'string', 'Digits only'),
+];
+
+// Returns what the bot says next, and stores anything it decides to save.
+export async function answer(call, heard) {
+  call.talk.push({ role: 'user', content: heard || '(unclear)' });
+  let msg = await chat(call.talk, { tools: TOOLS, temperature: 0.3 });
+  if (msg.tool_calls?.length) {
+    call.talk.push({ role: 'assistant', content: msg.content ?? '', tool_calls: msg.tool_calls });
+    for (const t of msg.tool_calls) {
+      let result = 'saved';
+      try {
+        if (!TOOLS.some(x => x.function.name === t.function.name)) throw new Error('unknown tool');
+        call.saved[t.function.name] = JSON.parse(t.function.arguments);
+      } catch (e) { result = `not saved: ${e.message}`; }
+      call.talk.push({ role: 'tool', tool_call_id: t.id, content: result });
+    }
+    msg = await chat(call.talk, { temperature: 0.3 });
+  }
+  const reply = msg.content?.trim() || 'माफ़ कीजिए, एक बार फिर बताइए।';
+  call.talk.push({ role: 'assistant', content: reply });
+  return reply;
+}
+
+export const newCall = () => ({ saved: {}, talk: [{ role: 'system', content: PROMPT + (process.env.CAREFUL ? CAREFUL : '') }, { role: 'assistant', content: HELLO }] });
 
 export function start(port = 0) {
   const calls = new Map(); // ponytail: in memory, for local practice calls only
@@ -14,15 +47,11 @@ export function start(port = 0) {
       const chunks = []; let size = 0;
       for await (const c of req) { if ((size += c.length) > 5e6) { res.writeHead(413).end(); return; } chunks.push(c); }
       const id = req.headers['x-call-id'] ?? 'local';
-      if (!calls.has(id)) calls.set(id, [{ role: 'system', content: PROMPT + (process.env.CAREFUL ? CAREFUL : '') }]);
-      const talk = calls.get(id);
-      let reply = HELLO;
-      if (size) {
-        talk.push({ role: 'user', content: (await hear(Buffer.concat(chunks))) || '(unclear)' });
-        reply = await think(talk, 0.3);
-      }
-      talk.push({ role: 'assistant', content: reply });
-      res.writeHead(200, { 'Content-Type': 'audio/wav' }).end(await speak(reply, 'aparna_hi_customer'));
+      if (!calls.has(id)) calls.set(id, newCall());
+      const call = calls.get(id);
+      const reply = size ? await answer(call, await hear(Buffer.concat(chunks))) : HELLO;
+      const audio = await speak(reply, 'aparna_hi_customer');
+      res.writeHead(200, { 'Content-Type': 'audio/wav', 'x-saved': encodeURIComponent(JSON.stringify(call.saved)) }).end(audio);
     } catch (e) { console.error(e.message); res.writeHead(500).end('Bot error'); }
   });
   return new Promise(ok => server.listen(port, '127.0.0.1', () => ok(server)));

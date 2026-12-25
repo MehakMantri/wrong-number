@@ -4,7 +4,7 @@ export const RATE = 16000;
 
 const LINES = {
   clear: 'highpass=f=200,lowpass=f=3600',
-  kitchen: "highpass=f=200,lowpass=f=3600[v];anoisesrc=c=pink:a=0.06:r=16000[n];aevalsrc='0.22*sin(2*PI*2300*t)*between(mod(t,4),1.6,2.5)':s=16000[w];[v][n][w]amix=inputs=3:duration=first:normalize=0",
+  street: "highpass=f=200,lowpass=f=3400[v];anoisesrc=c=brown:a=0.25:r=16000[n];aevalsrc='0.1*(sin(2*PI*420*t)+sin(2*PI*530*t))*between(mod(t,5),2.2,2.7)':s=16000[h];[v][n][h]amix=inputs=3:duration=first:normalize=0",
   'weak-signal': "highpass=f=300,lowpass=f=2800,volume=0:enable='between(mod(t,1.7),1.1,1.4)'",
 };
 

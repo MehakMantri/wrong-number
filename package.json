@@ -1,13 +1,16 @@
 {
   "name": "wrong-number",
   "version": "0.1.0",
-  "description": "Live callers that try to break your voice agent.",
+  "description": "Phones your voice bot, then checks what it actually did.",
   "type": "module",
   "private": true,
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "call": "node --env-file=.env call.mjs",
     "bot": "node --env-file=.env sample-bot.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "show": "node show.mjs"
   }
 }
