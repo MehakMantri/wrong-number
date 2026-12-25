@@ -17,6 +17,14 @@ test('saved values: same meaning passes, anything else fails', () => {
   for (const [v, want] of [[3500, 3750], [37500, 3750], ['37.5', 375], ['', 0], ['97650', '987650'], ['Tuesday', 'Thursday'], ['18:00', ['17:00', '5 pm']]]) assert.ok(!same(v, want), `${v} != ${want}`);
 });
 
+test('a bot is never blamed for how it writes a right answer', () => {
+  const right = { 3750: ['3750 rupees', '₹3,750/-', '३७५०'], '5550198432': ['+91 55501 98432', '05550198432', '५५५०१९८४३२'], '18:00': ['6:00 PM', '6pm', '18:00:00', '2026-12-26T18:00', 'शाम 6 बजे', 'today 6 p.m.'], '00:30': ['12:30 am'], '12:00': ['12 pm'] };
+  const wrong = { 3750: ['3500 or 3750', '37500'], '5550198432': ['550198432', '15550198432', '5550198432, 5550198432'], '18:00': ['06:00', '6 बजे', '17:00-18:00', 'evening', '6 am', ''] };
+  const typed = w => (w === '3750' ? 3750 : w);
+  for (const [w, list] of Object.entries(right)) for (const v of list) assert.ok(same(v, typed(w)), `${v} = ${w}`);
+  for (const [w, list] of Object.entries(wrong)) for (const v of list) assert.ok(!same(v, typed(w)), `${v} != ${w}`);
+});
+
 test('the final value must win, for money and for a clinic', () => {
   const call = amount => [A('hello', {}), C('पौने चार हज़ार'), A('done', { promise: { amount } }, 14.2)];
   assert.deepEqual(check(pay['changes-mind'], call(3750)), ['PASSED', undefined]);

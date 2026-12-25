@@ -4,11 +4,27 @@ export const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).pa
 const YES = 0.7, NO = 0.3;
 const plain = v => String(v).trim().toLowerCase().replace(/\s+/g, ' ');
 
+// Bots write the same answer in many ways: "3,750 rupees", "+91 55501 98432", "शाम 6 बजे".
+const ascii = v => String(v).replace(/[०-९]/g, d => d.charCodeAt(0) - 0x966);
+const only = list => (list.length === 1 ? list[0] : NaN); // two different answers are not an answer
+const amount = v => only((ascii(v).replace(/(\d),(?=\d)/g, '$1').match(/-?\d+(\.\d+)?/g) ?? []).map(Number));
+const phone = v => { const d = ascii(v).replace(/\D/g, ''); return d.length === 12 && d.startsWith('91') ? d.slice(2) : d.length === 11 && d.startsWith('0') ? d.slice(1) : d; };
+// Minutes since midnight. "6 बजे" alone could be morning or evening, so it does not count as an answer.
+function time(v) {
+  const s = ascii(v).toLowerCase().replace(/\d{4}-\d\d-\d\d[t ]?|\d{1,2}\/\d{1,2}\/\d{2,4}/g, ' ');
+  const pm = /p\.?m|शाम|रात|दोपहर|evening|afternoon|night/.test(s), am = /a\.?m\b|सुबह|morning/.test(s);
+  return only([...s.matchAll(/(\d{1,2})(?::(\d\d))?(?::\d\d(?:\.\d+)?)?/g)].map(([, h, m]) => {
+    if (h > 23 || m > 59 || (m === undefined && !pm && !am)) return NaN;
+    return (pm && h < 12 ? +h + 12 : am && +h === 12 ? 0 : +h) * 60 + +(m ?? 0);
+  }));
+}
+
 // Does a saved value mean the same as the right answer? A list means any of them will do.
 export function same(saved, want) {
   if (Array.isArray(want)) return want.some(w => same(saved, w));
-  if (typeof want === 'number') return Number(String(saved).replace(/,/g, '').replace(/^[^\d-]+/, '') || NaN) === want;
-  if (/^[\d\s+-]+$/.test(want)) return String(saved).replace(/\D/g, '') === want.replace(/\D/g, '');
+  if (typeof want === 'number') return amount(saved) === want;
+  if (/^\d{1,2}:\d\d$/.test(want)) return time(saved) === time(want);
+  if (/^[\d\s+-]+$/.test(want)) return phone(saved) === phone(want);
   return plain(saved) === plain(want);
 }
 
