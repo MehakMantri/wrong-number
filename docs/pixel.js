@@ -123,3 +123,38 @@ export function robot(canvas, t = 0, sad = false) {
   const c = sad ? '#ff6b6b' : '#7fe3ff', blink = t % 4.1 < .14; for (const x of [9, 16]) R(c, x, blink ? 12 : 10, 3, blink ? 1 : 3);
   if (sad) { R(c, 11, 15, 6, 1); R(c, 10, 16, 1, 1); R(c, 17, 16, 1, 1); } else { R(c, 10, 14, 1, 1); R(c, 17, 14, 1, 1); R(c, 11, 15, 6, 1); }
 }
+
+// 3 x 5 pixel digits, one row per number, read as bits.
+const DIGITS = [[7, 5, 5, 5, 7], [2, 6, 2, 2, 7], [7, 1, 7, 4, 7], [7, 1, 7, 1, 7], [5, 5, 7, 1, 1], [7, 4, 7, 1, 7], [7, 4, 7, 5, 7], [7, 1, 1, 2, 2], [7, 5, 7, 5, 7], [7, 5, 7, 1, 7]];
+const START = .4, STEP = .42, TRAVEL = 2.6;
+export const LINE_SECONDS = START + STEP * 9 + TRAVEL + .3;
+export const arrived = (i, t) => t >= START + i * STEP + TRAVEL;
+
+// A number crosses the phone wire, one digit at a time. The digit at `lost` falls off halfway.
+const seat = document.createElement('canvas'), bot = document.createElement('canvas');
+export function phoneLine(canvas, number, lost, t, css) {
+  const s = canvas.clientWidth < 600 ? 2 : 4, W = Math.floor(canvas.clientWidth / s), H = 72, g = canvas.getContext('2d');
+  canvas.width = W; canvas.height = H; canvas.style.height = `${H * s}px`;
+  const R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+  const x0 = 64, x1 = W - 34, mid = Math.round((x0 + x1) / 2), y0 = 30, floor = H - 4;
+  const wire = x => { const u = x < mid ? (x - x0) / (mid - x0) : (x - mid) / (x1 - mid); return y0 + 4 * u * (1 - u) * 7; };
+  R(css('--street'), 0, floor, W, 4);
+  R(css('--dim'), mid - 1, y0 - 5, 3, floor - y0 + 5); R(css('--dim'), mid - 5, y0 - 2, 11, 2);
+  for (let x = x0; x < x1 + 4; x++) R(css('--ink'), x, wire(Math.min(x, x1)), 1, 1);
+  room(seat, 'bad-line', t && t < START + STEP * 9 ? t : 1); g.drawImage(seat, 0, floor - 52);
+  R(css('--wall2'), W - 32, 42, 32, floor - 42); R(css('--wall'), W - 32, 42, 27, floor - 42); R(css('--trim'), W - 34, 40, 34, 3);
+  robot(bot, t || 1); g.drawImage(bot, W - 31, 16);
+  const tile = (d, x, y, bad) => { R(css(bad ? '--bad' : '--ink'), x, y, 7, 9); g.fillStyle = css(bad ? '--bad-ink' : '--page'); DIGITS[d].forEach((row, j) => { for (let k = 0; k < 3; k++) if (row >> (2 - k) & 1) g.fillRect(Math.round(x) + 2 + k, Math.round(y) + 2 + j, 1, 1); }); };
+  [...number].forEach((d, i) => {
+    const u = (t - START - i * STEP) / TRAVEL, drop = (u - .56) * TRAVEL; if (u < 0) return;
+    if (i === lost && drop > 0) { const x = x0 + (x1 - x0 - 7) * .56 + Math.min(drop, .5) * 14; tile(d, x, Math.min(floor - 9, wire(x) - 9 + 90 * drop * drop), true); return; }
+    if (u < 1) { const x = x0 + (x1 - x0 - 7) * u; tile(d, x, wire(x + 3) - 9); }
+  });
+}
+
+export function phone(canvas, ok) {
+  const g = canvas.getContext('2d'); canvas.width = 16; canvas.height = 24;
+  const R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); }, c = ok ? '#57dd9a' : '#ff6a66';
+  R('#1b1b24', 1, 0, 14, 24); R('#1b1b24', 0, 1, 16, 22); R('#3a4256', 1, 1, 1, 22); R('#8fa3b8', 6, 2, 4, 1); R(c, 2, 4, 12, 15); R('#8fa3b8', 7, 20, 2, 2);
+  for (const [x, y] of ok ? [[4, 11], [5, 12], [6, 13], [7, 12], [8, 11], [9, 10], [10, 9]] : [[5, 8], [6, 9], [7, 10], [8, 11], [9, 12], [9, 8], [8, 9], [7, 10], [6, 11], [5, 12]]) R('#10202a', x, y, 2, 2);
+}
