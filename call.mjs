@@ -25,28 +25,33 @@ export async function runCall(key, url, log = console.log) {
     turns.push(turn); tape.push(pcm, silence(0.25)); now += seconds(pcm) + 0.25;
     log(`${clock(turn.start)}  ${who === 'agent' ? 'Agent ' : caller.name}: ${text}`);
   };
-  for (let i = 0; i < MAX_TURNS; i++) {
-    const { pcm, wait } = await askBot(url, id, wav);
-    // What the caller hears while waiting. The real wait is kept in the report; the tape caps it.
-    const gap = silence(Math.min(wait, 1.5)); tape.push(gap); now += seconds(gap);
-    const heard = await hear(toWav(pcm));
-    record('agent', heard, pcm, { wait });
-    history.push({ role: 'user', content: heard || '(silence)' });
-    const line = await think(history, 0.8);
-    history.push({ role: 'assistant', content: line });
-    const said = line.replace('[END]', '').trim();
-    if (said) {
-      const voice = toPcm(await speak(said, caller.speaker, 'hi-IN', caller.pace), caller.line);
-      record('caller', said, voice);
-      wav = toWav(voice);
+  let verdict = {}, error;
+  // A call costs API credits, so whatever happened before a crash is still saved.
+  try {
+    for (let i = 0; i < MAX_TURNS; i++) {
+      const { pcm, wait } = await askBot(url, id, wav);
+      // What the caller hears while waiting. The real wait is kept in the report; the tape caps it.
+      const gap = silence(Math.min(wait, 1.5)); tape.push(gap); now += seconds(gap);
+      const heard = await hear(toWav(pcm));
+      record('agent', heard, pcm, { wait });
+      history.push({ role: 'user', content: heard || '(silence)' });
+      const line = await think(history, 0.8);
+      history.push({ role: 'assistant', content: line });
+      const said = line.replace('[END]', '').trim();
+      if (said) {
+        const voice = toPcm(await speak(said, caller.speaker, 'hi-IN', caller.pace), caller.line);
+        record('caller', said, voice);
+        wav = toWav(voice);
+      }
+      if (!said || (line.includes('[END]') && !said.includes('?'))) break;
     }
-    if (line.includes('[END]') && !said.includes('?')) break;
-  }
-  const verdict = await judge(caller.goal, turns);
-  const report = { id, caller: caller.name, goal: caller.goal, line: caller.line, turns, ...verdict };
+    verdict = await judge(caller.goal, turns);
+  } catch (e) { error = e; }
+  const report = { id, caller: caller.name, goal: caller.goal, line: caller.line, turns, ...verdict, ...(error && { error: error.message }) };
   await mkdir('calls', { recursive: true });
   await writeFile(`calls/${id}.wav`, toWav(Buffer.concat(tape)));
   await writeFile(`calls/${id}.json`, JSON.stringify(report, null, 2));
+  if (error) throw error;
   return report;
 }
 
