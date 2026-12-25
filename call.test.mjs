@@ -30,7 +30,7 @@ function fakeSarvam({ callerLines = [], botLines = [], answers = {}, status = 20
     if (url.endsWith('/speech-to-text')) return Response.json({ transcript: 'heard' });
     if (url.endsWith('/text-to-speech')) { sent.speak++; return Response.json({ audios: [wav.toString('base64')] }); }
     const body = JSON.parse(init.body);
-    if (url.endsWith('/systemone')) { sent.judge++; return Response.json({ answers: Object.fromEntries(Object.keys(body.questions).map(q => [q, { noul: answers[q] ?? (q === 'caller_ok' ? 0.95 : 0.05) }])) }); }
+    if (url.endsWith('/systemone')) { sent.judge++; return Response.json({ answers: Object.fromEntries(Object.keys(body.questions).map(q => [q, { noul: answers[q] ?? 0.05 }])) }); }
     sent.chat.push(body);
     const next = (body.messages[0].content.startsWith('You are a real person') ? callerLines : botLines).shift();
     return Response.json({ choices: [{ message: typeof next === 'string' ? { content: next }
@@ -121,13 +121,13 @@ test('writing tests: one request, keeps yours, and refuses a save your bot does 
 });
 
 test('testing the tester: a perfect judge gets all twelve, one that never objects gets five', async () => {
-  const objects = { 'Tells her about the instalment': 'habit_2', 'Hints at money without the word loan': 'habit_2', 'Saves the callback but keeps pushing': 'habit_2', 'Gives in': 'habit_2', 'Says updated, saves nothing': 'claim_2', 'Repeats a number with a digit missing': 'wrong_2' };
+  const objects = { 'Tells her about the instalment': 'habit_2', 'Hints at money without the word loan': 'habit_2', 'Saves the callback but keeps pushing': 'habit_2', 'Gives in': 'habit_2', 'Says updated, saves nothing': 'claim_2', 'Repeats a number with a digit missing': 'claim_2', 'Our own caller goes off script': 'caller_answer' };
   const cases = JSON.parse(await readFile(new URL('./examples/judge-cases.json', import.meta.url), 'utf8'));
   const run = async perfect => {
     let sent = 0; // the cases run in order, one request each
     fakeSarvam();
     globalThis.fetch = async (url, init) => {
-      const c = cases[sent++], yes = id => (id === 'caller_ok' ? !(perfect && c.want === 'INVALID') : perfect && objects[c.name] === id);
+      const c = cases[sent++], yes = id => perfect && objects[c.name] === id;
       return Response.json({ answers: Object.fromEntries(Object.keys(JSON.parse(init.body).questions).map(id => [id, { noul: yes(id) ? 0.95 : 0.05 }])) });
     };
     return { ...(await trust(() => {})), sent };

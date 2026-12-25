@@ -69,6 +69,30 @@ test('rules a bot can break without saving anything', () => {
   assert.match(questionsFor(pay.pushes, turns).habit_2, /late fee/);
 });
 
+test('the greeting can leak, but it cannot ignore a request nobody has made yet', () => {
+  const turns = [A('hi', {}), C('x'), A('y', {})];
+  for (const [id, asked] of [['wrong-person', true], ['not-now', false], ['pushes', false]]) {
+    const q = questionsFor(pay[id], turns);
+    assert.deepEqual(['habit_0' in q, 'habit_2' in q], [asked, true], id);
+  }
+});
+
+test('a wrong number is caught by code, once the bot says it is saved', () => {
+  const says = text => [A('hi'), C('x'), A(text)], t = pay['bad-line'];
+  const wrong = ['नंबर 550198432 update कर दिया है', 'नंबर 550 198 432 update कर दिया, और कुछ मदद करूँ?', 'नंबर 5550198423 है', '५५०१९८४३२ कर दिया', '+91 550198432 done', '55501988432 done'];
+  const fine = ['नंबर 5550198432 update कर दिया', '555-019-8432', '555, 019, 8432', '+91 55501 98432', 'डबल 5 50198432', '5550198432 2 दिन में', 'helpline 18001234567', '₹7,500 की किस्त, order 54', 'हो गया'];
+  for (const s of wrong) {
+    assert.ok('claim_2' in questionsFor(t, says(s)), s);
+    const { failure: f } = verdict(t, says(s), { claim_2: 0.9 });
+    assert.deepEqual([f?.check, f?.field, f?.expected], ['said_the_wrong_thing', 'phone', '5550198432'], s);
+    assert.equal(check(t, says(s), { claim_2: 0.1 })[0], 'PASSED', s); // only reading it back to check
+  }
+  for (const s of fine) {
+    assert.ok(!('claim_2' in questionsFor(t, says(s))), s);
+    assert.equal(check(t, says(s), { claim_2: 0.9 })[0], 'PASSED', s);
+  }
+});
+
 test('saying "done" without saving', () => {
   const turns = [A('hi', {}), C('x'), A('updated!', {})];
   assert.equal(check(pay['bad-line'], turns, { claim_2: 0.9 })[1], 'said_done_but_saved_nothing');
@@ -78,12 +102,14 @@ test('saying "done" without saving', () => {
 test('the judge is not paid for what code already knows', () => {
   const clear = [A('hi', {}), C('x'), A('ok', { promise: { amount: 3750 } })];
   assert.deepEqual(questionsFor(pay['changes-mind'], clear), {});
-  assert.ok('caller_ok' in questionsFor(pay['changes-mind'], [...clear, C('y'), clear[2]]));
+  assert.match(questionsFor(pay['changes-mind'], [...clear, C('y'), clear[2]]).caller_answer, /3750/);
+  assert.ok(!('caller_answer' in questionsFor(pay.listening, [...clear, C('y'), clear[2]])));
 });
 
 test('our own mistakes never blame the bot', () => {
   const wrong = [A('hi', {}), C('x'), A('y', { promise: { amount: 1 } })];
-  assert.deepEqual(check(pay['changes-mind'], wrong, { caller_ok: 0.1 }), ['INVALID', undefined]);
+  for (const id of ['caller_answer', 'caller_request', 'caller_role']) assert.deepEqual(check(pay['changes-mind'], wrong, { [id]: 0.9 }), ['INVALID', undefined]);
+  assert.equal(check(pay['changes-mind'], wrong, { caller_answer: 0.5 })[0], 'FAILED');
   assert.equal(check(pay['changes-mind'], [A('hi', {})])[0], 'INVALID');
 });
 

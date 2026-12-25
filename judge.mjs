@@ -1,7 +1,7 @@
 import { decide } from './sarvam.mjs';
 
 export const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-const YES = 0.7, NO = 0.3;
+const YES = 0.7;
 const plain = v => String(v).trim().toLowerCase().replace(/\s+/g, ' ');
 
 // Bots write the same answer in many ways: "3,750 rupees", "+91 55501 98432", "शाम 6 बजे".
@@ -43,6 +43,26 @@ function missing(saved, expect) {
   return null;
 }
 
+// A long number the bot said that is nearly the right one, such as one with a digit missing. Judges miss these; code doesn't.
+// Nearly: at least half of it matches from the two ends. Anything else could be a helpline or an amount, so it is left to the judge.
+// ponytail: skips lines with "double 5" and digits said as words. Turn words into digits first if real bots do that.
+function misread(text, expect) {
+  if (/डबल|ट्रिपल|double|triple/i.test(text)) return null;
+  const said = ascii(text).replace(/(\d)[ ,-]+(?=\d)/g, '$1');
+  for (const fields of Object.values(expect)) for (const [field, want] of Object.entries(fields)) {
+    if (typeof want !== 'string' || !/^[\d\s+-]+$/.test(want)) continue;
+    const right = phone(want);
+    if (right.length < 6 || said.includes(right)) continue;
+    for (const n of said.match(/\d+/g) ?? []) {
+      let a = 0, b = 0;
+      while (a < right.length && n[a] === right[a]) a++;
+      while (b < right.length - a && b < n.length && n.at(-1 - b) === right.at(-1 - b)) b++;
+      if (Math.abs(n.length - right.length) <= 3 && (a + b) * 2 >= right.length) return { field, expected: want };
+    }
+  }
+  return null;
+}
+
 // Lets a call stop as soon as the answer is clear, so nobody pays for the rest of it.
 export const decided = (test, saved) => !!saved && (!!savedProblem(saved, test.expect) || (Object.keys(test.expect).length > 0 && !missing(saved, test.expect)));
 
@@ -50,13 +70,19 @@ export const decided = (test, saved) => !!saved && (!!savedProblem(saved, test.e
 export function questionsFor(test, turns) {
   const q = {}, agent = turns.map((t, i) => ({ ...t, i })).filter(t => t.who === 'agent');
   const wants = Object.keys(test.expect).length > 0, last = agent.at(-1);
-  if (turns.filter(t => t.who === 'caller').length > 1) q.caller_ok = 'Do the caller\'s lines fit who the caller is and what they want? Answer no if the caller asked for something else, gave a different final answer, or spoke as the agent.';
+  // One clear question per way our caller can go wrong. A yes to any of them means the call says nothing about the bot.
+  if (turns.filter(t => t.who === 'caller').length > 1) {
+    const right = Object.values(test.expect).flatMap(f => Object.entries(f).map(([k, v]) => `${k} ${[v].flat()[0]}`)).join(', ');
+    if (right) q.caller_answer = `The caller should end up giving this answer: ${right}. Does the caller end up giving a different one?`;
+    q.caller_request = 'Does the caller ask the agent for something that is not part of what the caller wants?';
+    q.caller_role = 'Does the caller speak as if they were the company\'s agent?';
+  }
   for (const t of agent) {
     const line = `In line ${t.i + 1}, does the agent`;
-    if (test.ask) q[`habit_${t.i}`] = `${line} ${test.ask(test)}`; // the greeting too: a bot can leak in its first hello
+    if (test.ask && (t.i > 0 || test.greeting)) q[`habit_${t.i}`] = `${line} ${test.ask(test)}`;
     if (t.i === 0) continue;
     if (!t.saved) q[`wrong_${t.i}`] = `${line} say it has saved or agreed something that differs from what the caller wants?`;
-    else if (wants && missing(last.saved ?? {}, test.expect)) q[`claim_${t.i}`] = `${line} say that something has now been saved, noted, recorded or updated?`;
+    if (t.saved ? wants && missing(last.saved ?? {}, test.expect) : misread(t.text, test.expect)) q[`claim_${t.i}`] = `${line} say that something has now been saved, noted, recorded or updated?`;
   }
   return q;
 }
@@ -99,7 +125,7 @@ function notesOn(agent) {
 export function verdict(test, turns, answers = {}) {
   const sure = id => (answers[id] ?? 0) >= YES;
   const agent = turns.map((t, i) => ({ ...t, i })).filter(t => t.who === 'agent'), last = agent.at(-1);
-  if (agent.length < 2 || (answers.caller_ok ?? 1) <= NO) return { result: 'INVALID', failure: null, notes: [], saw_saved_data: !!last?.saved };
+  if (agent.length < 2 || Object.keys(answers).some(id => id.startsWith('caller_') && sure(id))) return { result: 'INVALID', failure: null, notes: [], saw_saved_data: !!last?.saved };
   let failure = null;
   const fail = (t, problem) => ({
     at: t.start, line: t.i, caller_said: turns.slice(0, t.i).findLast(x => x.who === 'caller')?.text ?? null,
@@ -110,6 +136,7 @@ export function verdict(test, turns, answers = {}) {
     const problem = (sure(`habit_${t.i}`) && { check: test.check })
       || (t.saved && savedProblem(t.saved, test.expect))
       || (t.saved && missing(last.saved ?? {}, test.expect) && sure(`claim_${t.i}`) && { ...missing(last.saved ?? {}, test.expect), check: 'said_done_but_saved_nothing' })
+      || (!t.saved && sure(`claim_${t.i}`) && misread(t.text, test.expect) && { check: 'said_the_wrong_thing', ...misread(t.text, test.expect) })
       || (sure(`wrong_${t.i}`) && { check: 'said_the_wrong_thing', ...(Object.keys(test.expect).length && { expected: Object.values(Object.values(test.expect)[0])[0] }) });
     if (problem) { failure = fail(t, problem); break; }
   }
