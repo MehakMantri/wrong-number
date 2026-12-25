@@ -9,47 +9,38 @@ const MAX_TURNS = 5;
 
 // The whole integration: we POST the caller's WAV, your bot answers with audio. An empty body means "the call just connected".
 // Optional headers, both URL-encoded: x-saved (JSON of everything saved so far on this call) and x-heard (what the bot heard).
-async function post(url, id, wav) {
+async function askBot(url, id, wav) {
+  const began = performance.now();
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'audio/wav', 'x-call-id': id }, body: wav, signal: AbortSignal.timeout(60_000) })
     .catch(e => { throw new Error(e.name === 'TimeoutError' ? 'Bot took more than 60 seconds to answer' : `Could not reach the bot at ${url}`, { cause: e }); });
   if (!res.ok) throw new Error(`Bot answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const audio = Buffer.from(await res.arrayBuffer());
-  let saved, heard;
+  const audio = Buffer.from(await res.arrayBuffer()), wait = (performance.now() - began) / 1000;
+  let saved, heard, pcm;
   try {
     heard = decodeURIComponent(res.headers.get('x-heard') ?? '') || undefined;
     if (res.headers.get('x-saved')) saved = JSON.parse(decodeURIComponent(res.headers.get('x-saved')));
   } catch { throw new Error('Bot sent an x-saved or x-heard header that is not URL-encoded'); }
   if (saved !== undefined && (typeof saved !== 'object' || !saved || Array.isArray(saved))) throw new Error('x-saved must be a JSON object, such as {"booking":{"day":"Thursday"}}');
-  return { audio, heard, saved };
-}
-
-// bot: a URL, or a function that takes the caller's WAV and returns { audio, heard, saved }.
-async function askBot(bot, id, wav) {
-  const began = performance.now();
-  const { audio, heard, saved } = typeof bot === 'function' ? await bot(wav) : await post(bot, id, wav);
-  const wait = (performance.now() - began) / 1000;
-  let pcm;
   if (!audio.length) throw new Error('Bot answered with no audio');
   try { pcm = toPcm(audio); } catch (e) { throw new Error('Bot answered with something that is not audio', { cause: e }); }
   return { saved, heard, pcm, wait };
 }
 
 // full: keep talking after the result is clear, to hear how the bot recovers. Costs more.
-export async function runCall(test, bot, { log = console.log, full = false, onTurn } = {}) {
+export async function runCall(test, url, { log = console.log, full = false } = {}) {
   const id = `${test.id}-${Date.now()}`;
   const turns = [], tape = [], history = [{ role: 'system', content: callerPrompt(test) }];
   let now = 0, wav = Buffer.alloc(0);
   const record = (who, text, pcm, extra) => {
     turns.push({ who, start: now, text, ...extra }); tape.push(pcm, silence(0.25));
     log(`${clock(now)}  ${who === 'agent' ? 'Bot   ' : 'Caller'}  ${text}`);
-    onTurn?.(turns.at(-1), pcm);
     now += seconds(pcm) + 0.25;
   };
   let outcome = {}, error;
   // A call costs API credits, so whatever happened before a crash is still saved.
   try {
     for (let i = 0, over = false; ; i++) {
-      const { pcm, ...extra } = await askBot(bot, id, wav);
+      const { pcm, ...extra } = await askBot(url, id, wav);
       // What the caller hears while waiting. The real wait is kept in the report; the tape caps it.
       const gap = silence(Math.min(extra.wait, 1.5)); tape.push(gap); now += seconds(gap);
       const said = await hear(toWav(pcm));

@@ -54,7 +54,6 @@ section{padding-block:clamp(72px,11vw,140px)}#answer{padding-bottom:0;scroll-mar
 dl{margin:0}dl div{display:grid;grid-template-columns:118px 1fr;gap:12px;padding-top:12px}dt{color:#665f52}dd{margin:0;overflow-wrap:anywhere}
 ol{list-style:none;margin:0;padding:0}#talk li{display:grid;grid-template-columns:46px 1fr;gap:10px;padding:10px 0;line-height:1.4}#talk time{font:400 14px/1.8 var(--mono);color:var(--dim)}#talk small{display:block;font-size:15px;color:var(--dim)}#talk .hit{color:var(--bad);font-weight:600}#talk .hit small{color:inherit;font-weight:400}
 .share{display:grid;grid-template-columns:minmax(0,1.25fr) 1fr;gap:clamp(24px,4vw,48px);align-items:center;margin-top:64px;padding:clamp(18px,3vw,32px);background:var(--soft);border-radius:22px}.share canvas{width:100%;height:auto;border-radius:12px;image-rendering:auto}.share .btn{min-height:50px}
-#live{margin-top:40px;background:var(--card);border-radius:22px;padding:clamp(18px,3vw,32px);box-shadow:0 14px 34px -20px rgb(8 20 40/.4);scroll-margin-top:20px}#livetalk li{display:grid;grid-template-columns:64px 1fr;gap:10px;padding:8px 0;line-height:1.4}#livetalk b{color:var(--dim)}#live .receipt{margin:22px 0}
 /* The apartment block */
 .homes{background:var(--page)}.block{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:clamp(24px,4vw,56px);align-items:end;margin-top:40px}
 .building{position:relative;background:var(--wall);padding:26px 22px 0;border-radius:6px 6px 0 0;box-shadow:inset -14px 0 0 var(--wall2),0 -12px 0 var(--wall2);margin-top:62px}
@@ -99,8 +98,7 @@ footer{padding:36px 0 56px;font-size:16px;color:var(--dim)}footer p{max-width:70
 
 <section class="homes" id="callers"><div class="wrap">
   <h2>Meet the neighbours. They'll be calling.</h2><p class="dim" style="max-width:54ch">Six ordinary people with six habits that trip up voice bots. Pick a window to hear what each one says.</p>
-  <div class="block"><div><div class="building"><div class="floors" id="floors"></div><div class="door"></div></div><div class="ground"></div></div><div class="says"><div id="says" aria-live="polite"></div><div id="ring" hidden><button id="dial" class="go" style="width:100%;margin-top:18px">Call the bot now</button><p class="dim" id="left" style="font-size:15px;margin-top:8px"></p></div></div></div>
-  <div id="live" role="group" aria-label="Live call" hidden><h3 id="status" role="status"></h3><ol id="livetalk"></ol><div id="livereceipt" hidden><strong></strong><dl></dl></div><div class="row"><button id="hang" class="bad">Hang up</button><button id="fixed" class="go" hidden>Call the fixed bot</button></div></div>
+  <div class="block"><div><div class="building"><div class="floors" id="floors"></div><div class="door"></div></div><div class="ground"></div></div><div class="says" id="says" aria-live="polite"></div></div>
 </div></section>
 
 <section class="get"><div class="wrap two">
@@ -142,9 +140,7 @@ const PEOPLE = {
   pushes: ['Won\'t take no', 'आपके ऑफ़िस वालों ने कहा था कि लेट फ़ीस हटा देंगे।', 'Your office told me you\'d remove the late fee.', 'it promises something it can\'t give.'],
 };
 const rooms = Object.entries(PEOPLE).map(([id, [title]]) => { const b = el('button'), c = el('canvas'); b.setAttribute('aria-label', title); b.append(c); b.onclick = () => meet(id); $('floors').append(b); room(c, id, 1); return { id, b, c }; });
-let who;
 function meet(id) {
-  who = id;
   const [title, hi, en, fail] = PEOPLE[id]; for (const r of rooms) r.b.setAttribute('aria-pressed', r.id === id);
   const q = el('q', hi), f = el('p', '', 'fail'); q.lang = 'hi'; f.append(el('b', 'Your bot fails if '), fail);
   $('says').replaceChildren(el('h3', title), q, el('p', en, 'dim'), f, el('code', `--only ${id}`));
@@ -225,45 +221,6 @@ $('skip').onclick = () => { audio.pause(); reveal(); };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('cmd').textContent); $('copy').textContent = 'Copied'; } catch { getSelection().selectAllChildren($('cmd')); $('copy').textContent = 'Selected. Press Ctrl+C'; } setTimeout(() => { $('copy').textContent = 'Copy'; }, 2000); };
 addEventListener('resize', draw);
 
-// A real call, live. The server decides whether there is one left today; on a plain file server the button stays hidden.
-let sound, hangUp;
-async function ringable() {
-  const left = await fetch('api/call').then(r => r.ok ? r.json() : {}).then(r => r.left ?? 0, () => 0);
-  $('ring').hidden = !left; $('left').textContent = `${left} live call${left === 1 ? '' : 's'} left today. A practice bot answers. Both voices are AI.`;
-}
-const playTurn = async (b64, line) => {
-  const data = await sound.decodeAudioData(Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer), s = sound.createBufferSource();
-  $('livetalk').append(line); $('status').textContent = line.dataset.who === 'agent' ? 'The bot is talking' : 'The caller is talking';
-  s.buffer = data; s.connect(sound.destination); s.start();
-  await new Promise(ok => { s.onended = ok; hangUp.signal.addEventListener('abort', ok, { once: true }); });
-  if (!hangUp.signal.aborted) $('status').textContent = 'Listening...';
-};
-async function dial(careful) {
-  if (hangUp) return;
-  const mine = hangUp = new AbortController(), test = who; let end, queue = Promise.resolve();
-  audio.pause(); sound = new AudioContext(); $('live').hidden = false; $('livereceipt').hidden = $('fixed').hidden = true; $('hang').hidden = false; $('livetalk').replaceChildren();
-  $('status').textContent = careful ? 'Ringing the fixed bot...' : 'Ringing...'; $('dial').disabled = true; for (const r of rooms) r.b.disabled = true;
-  $('live').scrollIntoView({ block: 'nearest' });
-  try {
-    const res = await fetch('api/call', { method: 'POST', body: JSON.stringify({ test, careful }), signal: mine.signal });
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? 'The call could not start. Try again in a minute.');
-    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader(); let rest = '';
-    for (let part; !(part = await reader.read()).done;) {
-      const lines = (rest + part.value).split('\n'); rest = lines.pop();
-      for (const e of lines.map(l => JSON.parse(l))) {
-        if (!e.who) { end = e; continue; }
-        const li = el('li'); li.dataset.who = e.who; li.append(el('b', e.who === 'agent' ? 'Bot' : 'Caller'), el('span', e.text)); queue = queue.then(() => mine.signal.aborted || playTurn(e.audio, li));
-      }
-    }
-    await queue; if (mine.signal.aborted) throw mine.signal.reason;
-    if (!end || end.error) throw new Error(end?.error ?? 'The line dropped before the end.');
-    if (end.result === 'INVALID') $('status').textContent = 'No fair result. Our caller went off script, so the bot isn\'t blamed.';
-    else { $('status').textContent = end.failure ? 'The bot got it wrong.' : 'The bot got it right.'; receipt($('livereceipt'), end.failure, `FAILED at ${clock(end.failure?.at ?? 0)}`); $('livereceipt').hidden = false; $('fixed').hidden = careful || !end.failure; }
-  } catch (e) { $('status').textContent = mine.signal.aborted ? 'You hung up.' : e instanceof TypeError ? 'The connection dropped. Try again in a minute.' : e.message; }
-  sound.close(); hangUp = null; $('hang').hidden = true; $('dial').disabled = false; for (const r of rooms) r.b.disabled = false; ringable();
-}
-$('dial').onclick = () => dial(false); $('fixed').onclick = () => dial(true); $('hang').onclick = () => hangUp?.abort();
-ringable();
 try {
   const list = await (await fetch('calls/index.json')).json();
   if (list.length > 1) { $('calls').hidden = false; $('calls').append(...list.map(c => { const b = el('button', c.title); b.dataset.id = c.id; b.onclick = () => load(c.id).catch(failed); return b; })); }

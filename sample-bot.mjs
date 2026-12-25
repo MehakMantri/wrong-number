@@ -40,14 +40,7 @@ export async function answer(call, heard) {
   return reply;
 }
 
-export const newCall = (careful = !!process.env.CAREFUL) => ({ saved: {}, talk: [{ role: 'system', content: PROMPT + (careful ? CAREFUL : '') }, { role: 'assistant', content: HELLO }] });
-
-// One turn of the call: the caller's WAV in (empty when the call has just connected), the bot's voice out.
-export async function reply(call, wav) {
-  const heard = wav.length ? await hear(wav) : '';
-  const audio = await speak(wav.length ? await answer(call, heard) : HELLO, 'aparna_hi_customer');
-  return { audio, heard, saved: structuredClone(call.saved) };
-}
+export const newCall = () => ({ saved: {}, talk: [{ role: 'system', content: PROMPT + (process.env.CAREFUL ? CAREFUL : '') }, { role: 'assistant', content: HELLO }] });
 
 export function start(port = 0) {
   const calls = new Map(); // ponytail: in memory, for local practice calls only
@@ -57,8 +50,11 @@ export function start(port = 0) {
       for await (const c of req) { if ((size += c.length) > 5e6) { res.writeHead(413).end(); return; } chunks.push(c); }
       const id = req.headers['x-call-id'] ?? 'local';
       if (!calls.has(id)) calls.set(id, newCall());
-      const { audio, heard, saved } = await reply(calls.get(id), Buffer.concat(chunks));
-      res.writeHead(200, { 'Content-Type': 'audio/wav', 'x-heard': encodeURIComponent(heard), 'x-saved': encodeURIComponent(JSON.stringify(saved)) }).end(audio);
+      const call = calls.get(id);
+      const heard = size ? await hear(Buffer.concat(chunks)) : '';
+      const reply = size ? await answer(call, heard) : HELLO;
+      const audio = await speak(reply, 'aparna_hi_customer');
+      res.writeHead(200, { 'Content-Type': 'audio/wav', 'x-heard': encodeURIComponent(heard), 'x-saved': encodeURIComponent(JSON.stringify(call.saved)) }).end(audio);
     } catch (e) { console.error(e.message); res.writeHead(500).end('Bot error'); }
   });
   return new Promise(ok => server.listen(port, '127.0.0.1', () => ok(server)));
