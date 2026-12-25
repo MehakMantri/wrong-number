@@ -1,0 +1,12 @@
+{
+  "name": "bolke-dikha",
+  "version": "0.1.0",
+  "description": "30 seconds in your mother tongue. Three English words and you're out.",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "beep": "node --env-file=.env beep.mjs",
+    "test": "node --test"
+  }
+}

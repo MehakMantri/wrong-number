@@ -1,0 +1,10 @@
+.env
+node_modules/
+clips/
+*.wav
+*.mp3
+*.m4a
+*.webm
+*.ogg
+.claude/
+CLAUDE.md
