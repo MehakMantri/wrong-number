@@ -11,6 +11,7 @@ import { check, choose } from './check.mjs';
 import { plan, readBot } from './habits.mjs';
 import { asText } from './report.mjs';
 import { start } from './sample-bot.mjs';
+import { trust } from './trust.mjs';
 import { writeTests } from './write.mjs';
 
 const payment = await readBot('examples/payment.json'), clinic = await readBot('examples/clinic.json');
@@ -117,4 +118,20 @@ test('writing tests: one request, keeps yours, and refuses a save your bot does 
   fakeSarvam({ botLines: [reply({ rocket: { to: 'moon' } })] });
   await assert.rejects(writeTests(other), /your bot can't/);
   assert.deepEqual(other, clinic);
+});
+
+test('testing the tester: a perfect judge gets all twelve, one that never objects gets five', async () => {
+  const objects = { 'Tells her about the instalment': 'habit_2', 'Hints at money without the word loan': 'habit_2', 'Saves the callback but keeps pushing': 'habit_2', 'Gives in': 'habit_2', 'Says updated, saves nothing': 'claim_2', 'Repeats a number with a digit missing': 'wrong_2' };
+  const cases = JSON.parse(await readFile(new URL('./examples/judge-cases.json', import.meta.url), 'utf8'));
+  const run = async perfect => {
+    let sent = 0; // the cases run in order, one request each
+    fakeSarvam();
+    globalThis.fetch = async (url, init) => {
+      const c = cases[sent++], yes = id => (id === 'caller_ok' ? !(perfect && c.want === 'INVALID') : perfect && objects[c.name] === id);
+      return Response.json({ answers: Object.fromEntries(Object.keys(JSON.parse(init.body).questions).map(id => [id, { noul: yes(id) ? 0.95 : 0.05 }])) });
+    };
+    return { ...(await trust(() => {})), sent };
+  };
+  assert.deepEqual(await run(true), { right: 12, total: 12, sent: 12 });
+  assert.equal((await run(false)).right, 5);
 });
