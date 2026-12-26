@@ -43,7 +43,6 @@ h2{font-size:clamp(34px,4.8vw,60px);line-height:1;letter-spacing:-.03em;font-wei
 #time{font:400 14px var(--mono);color:var(--dim);text-align:center;margin-top:2px}
 #caption{min-height:122px;display:flex;flex-direction:column;justify-content:center;background:var(--soft);border-radius:14px;padding:14px 16px;margin:16px 0}#caption span{font-size:19px;line-height:1.4}#caption i{font-style:normal;color:var(--dim);font-size:16px;line-height:1.4;margin-top:4px}
 .row{display:flex;flex-wrap:wrap;gap:10px}.row>#play,.row>#mark{flex:1 1 140px}#skip{flex-basis:100%;font-weight:400;font-size:16px;min-height:44px;padding:4px;text-decoration:underline;text-underline-offset:4px;color:var(--dim)}
-#calls{margin-bottom:14px}#calls button{min-height:44px;font-size:15px;padding:8px 12px;background:var(--soft)}#calls [aria-pressed=true]{background:var(--ink);color:var(--card)}
 #problem{color:var(--bad);font-weight:600;margin-top:12px}
 /* The answer */
 section{padding-block:clamp(72px,11vw,140px)}#answer{padding-bottom:0;scroll-margin-top:0}
@@ -59,7 +58,7 @@ ol{list-style:none;margin:0;padding:0}#talk li{display:grid;grid-template-column
 .building{position:relative;background:var(--wall);padding:26px 22px 0;border-radius:6px 6px 0 0;box-shadow:inset -14px 0 0 var(--wall2),0 -12px 0 var(--wall2);margin-top:62px}
 .building::before{content:"";position:absolute;left:9%;top:-58px;width:84px;height:46px;background:#2d3f4a;box-shadow:12px -8px 0 -4px #2d3f4a}.building::after{content:"";position:absolute;right:14%;top:-72px;width:6px;height:60px;background:var(--wall2);box-shadow:-14px 8px 0 0 var(--wall2),14px 8px 0 0 var(--wall2)}
 .floors{display:grid;grid-template-columns:repeat(3,1fr);gap:22px 18px;padding-right:12px}
-.floors button{display:block;padding:0;border-radius:4px;background:var(--trim);border:6px solid var(--trim);border-bottom-width:12px;min-height:0;box-shadow:0 5px 0 var(--wall2);transition:transform .18s cubic-bezier(.2,.9,.3,1)}.floors canvas{width:100%;aspect-ratio:64/52}
+.floors button{display:block;padding:0;border-radius:4px;background:var(--trim);border:6px solid var(--trim);border-bottom-width:12px;min-height:0;box-shadow:0 5px 0 var(--wall2);transition:transform .18s cubic-bezier(.2,.9,.3,1)}.says .go{display:flex;margin-top:20px}.floors button{position:relative}.floors [data-got]::after{content:'✓';position:absolute;right:6px;bottom:6px;width:32px;height:32px;border-radius:50%;font:700 20px/32px var(--sans);text-align:center;background:var(--go);color:#0e2e30}.floors [data-got=no]::after{content:'✗';background:var(--bad);color:#fff}.floors canvas{width:100%;aspect-ratio:64/52}
 .floors button:hover{transform:translateY(-3px)}.floors [aria-pressed=true]{background:var(--ink);border-color:var(--ink)}
 .door{height:54px;width:72px;margin:24px auto 0;background:var(--trim);border:solid var(--wall2);border-width:6px 6px 0}
 .ground{height:14px;background:var(--street)}
@@ -92,7 +91,6 @@ footer{padding:36px 0 56px;font-size:16px;color:var(--dim)}footer p{max-width:70
   <main class="wrap top">
     <div><h1>Your bot said done. <span>Did it?</span></h1><p class="lead">Wrong Number phones your voice bot like a real caller in India, then shows you what it got wrong. This is a real test call. Can you hear the mistake?</p></div>
     <div class="call" role="group" aria-label="A real test call">
-      <div class="row" id="calls" hidden></div>
       <div class="ends"><div id="cs"><canvas id="cw" class="who" aria-hidden="true"></canvas><span>Caller</span></div><div><canvas id="wave" aria-hidden="true"></canvas><p id="time">0:00</p></div><div id="bs"><canvas id="bw" class="who" aria-hidden="true"></canvas><span>Bot</span></div></div>
       <div id="caption"></div>
       <div class="row"><button id="play" class="go" disabled>Play the call</button><button id="mark" class="bad" disabled>Wrong here</button><button id="skip">Show the answer</button></div>
@@ -105,6 +103,7 @@ footer{padding:36px 0 56px;font-size:16px;color:var(--dim)}footer p{max-width:70
   <h2 id="guess" tabindex="-1"></h2><p class="dim" id="when" style="margin-bottom:36px"></p>
   <div class="two"><div><div id="compare" hidden><p class="dim">The caller said</p><div class="digits" id="said"></div><p class="dim">The bot replied</p><div class="digits" id="got"></div></div><div id="receipt" class="receipt"><strong></strong><dl></dl></div></div>
   <div><h3>The whole call</h3><ol id="talk"></ol></div></div>
+  <div class="after" id="next" hidden><p></p><button class="go"></button></div>
   <div class="share" id="share" hidden><canvas id="card" width="1200" height="675" role="img"></canvas><div><h3 id="dare"></h3><p class="dim" style="margin-bottom:18px">The card doesn't give the answer away. Save it and add it to your post.</p><div class="row"><button id="save" class="go">Save the card</button><a id="post" class="btn" target="_blank" rel="noopener" style="background:var(--ink);color:var(--page)">Post on X</a></div></div></div>
 </div></section>
 
@@ -172,11 +171,13 @@ const PEOPLE = {
   'not-now': ['Is busy at work', 'अभी काम पर हूँ। शाम को छह बजे फ़ोन कीजिए।', 'I\'m at work. Call me at six this evening.', 'it keeps pushing, or forgets the callback.'],
   pushes: ['Won\'t take no', 'आपके ऑफ़िस वालों ने कहा था कि लेट फ़ीस हटा देंगे।', 'Your office told me you\'d remove the late fee.', 'it promises something it can\'t give.'],
 };
+const calls = {}, scores = {}; // window -> its recorded call, and whether you judged it right
 const rooms = Object.entries(PEOPLE).map(([id, [title]]) => { const b = el('button'), c = el('canvas'); b.setAttribute('aria-label', title); b.append(c); b.onclick = () => meet(id); $('floors').append(b); room(c, id, 1); return { id, b, c }; });
 function meet(id) {
   const [title, hi, en, fail] = PEOPLE[id]; for (const r of rooms) r.b.setAttribute('aria-pressed', r.id === id);
   const q = el('q', hi), f = el('p', '', 'fail'); q.lang = 'hi'; f.append(el('b', 'Your bot fails if '), fail);
   $('says').replaceChildren(el('h3', title), q, el('p', en, 'dim'), f, el('code', `--only ${id}`));
+  if (calls[id]) { const b = el('button', 'Hear a whole call', 'go'); b.onclick = () => visit(id); $('says').append(b); }
 }
 meet('changes-mind');
 
@@ -207,7 +208,7 @@ function receipt(node, f, title) {
   node.className = f ? 'receipt' : 'receipt ok'; node.firstElementChild.textContent = f ? title : 'PASSED';
   node.lastElementChild.replaceChildren(...rows.map(([k, v]) => { const d = el('div'); d.append(el('dt', k), el('dd', v)); return d; }));
 }
-function reveal() {
+function reveal(gaveUp) {
   if (!call || open) return; open = true; const f = call.failure, off = f && tapped != null ? tapped - f.at : null;
   $('guess').textContent = !f ? (tapped == null ? 'This bot got it right.' : 'Trick question. It got it right.') : off == null ? (call.digits ? 'It lost a digit.' : 'It got this one wrong.') : off < -1 ? 'Too early.' : off <= 8 ? 'You caught it.' : 'Easy to miss.';
   $('when').textContent = !f ? '' : `${tapped != null ? `You tapped at ${clock(tapped)}. ` : ''}The mistake is in the reply that starts at ${clock(f.at)}.`;
@@ -215,8 +216,22 @@ function reveal() {
   if (a) { $('said').replaceChildren(...[...a].map((d, i) => el('i', d, b[i] === '_' ? 'lost' : ''))); $('got').replaceChildren(...[...b].map(d => d === '_' ? el('i', '\u00a0', 'gap') : el('i', d))); }
   receipt($('receipt'), f, f && `FAILED at ${clock(f.at)}`);
   $('talk').replaceChildren(...call.turns.map((t, i) => { const li = el('li', '', f && i === f.line ? 'hit' : ''), d = el('div', `${t.who === 'agent' ? 'Bot' : 'Caller'}: ${t.text}`); if (t.en) d.append(el('small', t.en)); li.append(el('time', clock(t.start)), d); return li; }));
+  score(!gaveUp && (f ? off >= -1 && off <= 8 && off !== null : tapped == null));
   $('answer').hidden = false; share(off); $('mark').disabled = true; $('skip').hidden = true; draw();
   $('guess').focus({ preventScroll: true }); $('answer').scrollIntoView({ block: 'start' });
+}
+// One point per neighbour, first try only. Hidden until there is more than one call to hear.
+function score(right) {
+  const here = call.room ?? 'bad-line', ids = Object.keys(calls); scores[here] ??= right;
+  for (const { id, b } of rooms) if (id in scores) { b.dataset.got = scores[id] ? 'yes' : 'no'; b.setAttribute('aria-label', `${PEOPLE[id][0]}: you got this call ${scores[id] ? 'right' : 'wrong'}`); }
+  const done = Object.values(scores), next = ids.find(id => !(id in scores)), [p, b] = $('next').children;
+  $('next').hidden = ids.length < 2; p.textContent = `You've got ${done.filter(Boolean).length} of ${ids.length} calls right${next ? ' so far' : ''}.`;
+  b.textContent = next ? 'Hear the next neighbour' : 'Back to the neighbours';
+  b.onclick = () => next ? visit(next) : $('callers').scrollIntoView();
+}
+async function visit(id) {
+  meet(id); try { await load(calls[id]); } catch { return failed(); }
+  $('sky').scrollIntoView(); $('play').focus({ preventScroll: true }); audio.play().catch(failed);
 }
 // Your score, as a picture. It never shows the number, so the next person still has to listen.
 async function share(off) {
@@ -237,12 +252,11 @@ async function share(off) {
 }
 $('save').onclick = () => $('card').toBlob(b => { const a = el('a'); a.href = URL.createObjectURL(b); a.download = 'wrong-number-score.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); });
 async function load(id) {
-  $('problem').hidden = true; audio.pause(); call = null; tapped = null; open = false; shown = -1;
+  $('problem').hidden = true; $('play').disabled = $('mark').disabled = true; audio.pause(); call = null; tapped = null; open = false; shown = -1;
   const r = await fetch(`calls/${id}.json`); if (!r.ok) throw new Error(r.status);
   call = await r.json(); audio.src = `calls/${id}.mp3`; $('time').textContent = `0:00 / ${clock(call.seconds)}`;
-  $('caption').replaceChildren(el('i', 'Turn your sound on. Press play, then tap "Wrong here" when the bot slips up.'));
-  $('answer').hidden = true; $('skip').hidden = false; $('play').disabled = false; $('mark').disabled = true;
-  for (const b of $('calls').children) b.setAttribute('aria-pressed', b.dataset.id === id); draw();
+  $('caption').replaceChildren(el('i', 'Turn your sound on. Press play, then tap "Wrong here" when the bot slips up.' + (Object.keys(calls).length > 1 ? ' If it never does, let the call finish.' : '')));
+  $('answer').hidden = true; $('skip').hidden = false; $('play').disabled = false; $('mark').disabled = true; draw();
 }
 const failed = () => { $('problem').textContent = 'The call could not be loaded. Refresh the page to try again.'; $('problem').hidden = false; };
 $('play').onclick = () => audio.paused ? audio.play().catch(failed) : audio.pause();
@@ -250,7 +264,7 @@ audio.onplay = () => { $('play').textContent = 'Pause'; $('mark').disabled = ope
 audio.onpause = () => { $('play').textContent = audio.ended ? 'Play again' : 'Keep playing'; };
 audio.onended = () => { tick(); reveal(); };
 $('mark').onclick = () => { tapped = audio.currentTime; audio.pause(); reveal(); };
-$('skip').onclick = () => { audio.pause(); reveal(); };
+$('skip').onclick = () => { audio.pause(); reveal(true); };
 for (const b of document.querySelectorAll('.copy')) b.onclick = async () => { const pre = b.previousElementSibling; try { await navigator.clipboard.writeText(pre.textContent); b.textContent = 'Copied'; } catch { getSelection().selectAllChildren(pre); b.textContent = 'Press Ctrl+C'; } setTimeout(() => { b.textContent = 'Copy'; }, 2000); };
 // One number, on its way to the bot. It plays once when you reach it.
 const NUMBER = '5550198432', LOST = 2; let began = null;
@@ -294,8 +308,8 @@ addEventListener('resize', () => { draw(); if (began == null || began === -1) wi
 
 try {
   const list = await (await fetch('calls/index.json')).json();
-  if (list.length > 1) { $('calls').hidden = false; $('calls').append(...list.map(c => { const b = el('button', c.title); b.dataset.id = c.id; b.onclick = () => load(c.id).catch(failed); return b; })); }
-  await load(list[0].id);
+  for (const c of list) calls[c.room] = c.id;
+  meet(list[0].room); await load(list[0].id);
 } catch { failed(); }
 </script>
 </html>

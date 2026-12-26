@@ -28,7 +28,7 @@ export async function show(id) {
   const page = { id, room: report.test, digits: report.digits, title: report.title ?? about, line, result, failure, saw_saved_data, seconds: pcm.length / 2 / RATE, peaks: peaks(pcm), turns: turns.map(({ who, start, text, en }) => ({ who, start, text, en })) };
   await writeFile(`docs/calls/${id}.json`, JSON.stringify(page));
   const list = JSON.parse(await readFile('docs/calls/index.json', 'utf8').catch(() => '[]')).filter(c => c.id !== id);
-  await writeFile('docs/calls/index.json', JSON.stringify([...list, { id, title: page.title }], null, 2) + '\n');
+  await writeFile('docs/calls/index.json', JSON.stringify([...list.filter(c => c.room !== report.test), { id, title: page.title, room: report.test }], null, 2) + '\n');
 }
 
 if (process.argv[1]?.endsWith('show.mjs')) await show(process.argv[2]).then(() => console.log('Added to docs/'), e => { console.error(e.message); process.exitCode = 1; });
