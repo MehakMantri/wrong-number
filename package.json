@@ -2,6 +2,7 @@
   "name": "wrong-number",
   "version": "0.1.0",
   "description": "Phones your voice bot, then checks what it actually did.",
+  "license": "MIT",
   "type": "module",
   "private": true,
   "engines": {
