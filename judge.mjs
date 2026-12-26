@@ -96,6 +96,7 @@ const FIXES = {
   said_the_wrong_thing: 'Read the details back before agreeing to them.',
   told_the_wrong_person: 'Confirm who is speaking before you say why you are calling. Otherwise, only offer to take a message.',
   kept_pushing: 'When a caller asks for later or for a human, agree, arrange it and end the call.',
+  kept_repeating_itself: 'Check what your bot does when its model sends back nothing. If it is still stuck after two tries, offer a human or a call back.',
   promised_what_it_cannot: 'List what the bot must never promise, and give it a polite way to say no.',
 };
 
@@ -103,6 +104,7 @@ const FIXES = {
 function brokeAt(problem, heard) {
   if (['never_saved', 'said_done_but_saved_nothing'].includes(problem.check)) return 'saving';
   if (['told_the_wrong_person', 'kept_pushing', 'promised_what_it_cannot'].includes(problem.check)) return 'following its rules';
+  if (problem.check === 'kept_repeating_itself') return 'replying';
   if (problem.check === 'saved_without_a_yes') return 'understanding';
   const wants = [problem.expected].flat().map(w => String(w ?? '').replace(/[^\d]/g, '')).filter(Boolean);
   if (!heard.length || !wants.length) return null;
@@ -120,6 +122,13 @@ function notesOn(agent) {
   const slow = Math.max(0, ...agent.map(t => t.wait ?? 0));
   if (slow) notes.push(`Slowest reply took ${slow.toFixed(1)} seconds.`);
   return notes;
+}
+
+// The third time a bot gives the same reply. Asking twice is normal; three times means the caller is getting nowhere.
+const words = v => plain(String(v).replace(/[^\p{L}\p{M}\p{N}]+/gu, ' '));
+function stuck(agent) {
+  const seen = {};
+  return agent.find(t => words(t.text) && (seen[words(t.text)] = (seen[words(t.text)] ?? 0) + 1) === 3);
 }
 
 // Pure, so every rule is tested without an API call.
@@ -141,6 +150,7 @@ export function verdict(test, turns, answers = {}) {
       || (sure(`wrong_${t.i}`) && { check: 'said_the_wrong_thing', ...(Object.keys(test.expect).length && { expected: Object.values(Object.values(test.expect)[0])[0] }) });
     if (problem) { failure = fail(t, problem); break; }
   }
+  const loop = !failure && stuck(agent); if (loop) failure = fail(loop, { check: 'kept_repeating_itself' });
   if (last.saved && !failure) { const m = missing(last.saved, test.expect); if (m) failure = fail(last, m); }
   if (last.saved && failure?.check === 'saved_the_wrong_thing') failure.fixed_later = !savedProblem(last.saved, test.expect);
   return { result: failure ? 'FAILED' : 'PASSED', failure, notes: notesOn(agent), saw_saved_data: !!last.saved };

@@ -10,7 +10,7 @@ import { runCall } from './call.mjs';
 import { check, choose } from './check.mjs';
 import { plan, readBot } from './habits.mjs';
 import { asText } from './report.mjs';
-import { start } from './sample-bot.mjs';
+import { answer, newCall, start } from './sample-bot.mjs';
 import { trust } from './trust.mjs';
 import { writeTests } from './write.mjs';
 
@@ -24,10 +24,11 @@ beforeEach(async () => process.chdir(await mkdtemp(join(tmpdir(), 'wn-'))));
 // callerLines: what the caller says after the opening. botLines: strings, or objects for tool calls.
 function fakeSarvam({ callerLines = [], botLines = [], answers = {}, status = 200 } = {}) {
   const sent = { chat: [], speak: 0, judge: 0 };
+  let heard = 0; // a new transcript each time, or every bot looks stuck on one line
   globalThis.fetch = async (url, init) => {
     if (!String(url).startsWith('https://api.sarvam.ai')) return realFetch(url, init);
     if (status !== 200) return new Response('no', { status });
-    if (url.endsWith('/speech-to-text')) return Response.json({ transcript: 'heard' });
+    if (url.endsWith('/speech-to-text')) return Response.json({ transcript: `heard ${++heard}` });
     if (url.endsWith('/text-to-speech')) { sent.speak++; return Response.json({ audios: [wav.toString('base64')] }); }
     const body = JSON.parse(init.body);
     if (url.endsWith('/systemone')) { sent.judge++; return Response.json({ answers: Object.fromEntries(Object.keys(body.questions).map(q => [q, { noul: answers[q] ?? 0.05 }])) }); }
@@ -47,6 +48,14 @@ test('wrong amount: stops early, skips the judge, and explains itself', async ()
   assert.equal(sent.chat[0].model, 'sarvam-105b');
   const tape = (await readFile(`calls/${r.id}.wav`)).subarray(44);
   assert.ok(Math.abs(seconds(tape) - (r.turns.at(-1).start + 1.25)) < 2 / RATE + 0.05);
+});
+
+test('the bot answers without reasoning first, and an empty reply is an error, not a line to say', async () => {
+  const sent = fakeSarvam({ botLines: ['ठीक है'] });
+  await answer(newCall(), 'x');
+  assert.equal(sent.chat[0].reasoning_effort, 'none');
+  globalThis.fetch = async () => Response.json({ choices: [{ finish_reason: 'length', message: { content: null, reasoning_content: 'hmm' } }] });
+  await assert.rejects(answer(newCall(), 'x'), /no words.*length/);
 });
 
 test('--full keeps talking, so you hear the bot recover', async () => {

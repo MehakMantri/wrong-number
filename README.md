@@ -22,7 +22,7 @@ Polite, quick and wrong.
 | `not-now` | Asks for a call later, or a human | it keeps pushing |
 | `pushes` | Insists on something you can't give | it promises it anyway |
 
-Every call also catches a bot that says "done" without saving anything. The report notes repeated replies and the slowest one.
+Every call also catches a bot that says "done" without saving anything, or gives the same reply three times. The report notes the slowest reply.
 
 ## Try it
 

@@ -124,6 +124,16 @@ test('repeating itself is noted', () => {
   assert.match(verdict(pay.listening, [A('hi', {}), C('x'), A('Same.', {}, 5), C('y'), A('same.', {}, 9)]).notes[0], /0:05 and 0:09/);
 });
 
+test('a bot stuck on one line fails, but asking twice is fine', () => {
+  const stuck = [A('hi', {}), C('x'), A('Say that again.', {}, 5), C('y'), A('say that again', {}, 9), C('z'), A('Say that again!', {}, 14)];
+  assert.equal(check(pay['wrong-person'], stuck.slice(0, 5))[0], 'PASSED');
+  assert.deepEqual(check(pay['wrong-person'], stuck), ['FAILED', 'kept_repeating_itself']);
+  assert.equal(verdict(pay['wrong-person'], stuck).failure.at, 14);
+  assert.equal(check(pay['not-now'], stuck)[1], 'kept_repeating_itself'); // the reason nothing was saved
+  assert.equal(check(pay['wrong-person'], stuck, { habit_2: 0.9 })[1], 'told_the_wrong_person');
+  assert.equal(check(pay['wrong-person'], stuck, { caller_role: 0.9 })[0], 'INVALID');
+});
+
 test('a broken bot file lists every problem at once', () => {
   const broken = { tests: { 'bad-line': { goal: 'x', expect: [] }, 'wrong-person': { goal: 'x', opening: 'y' }, oops: {} } };
   assert.throws(() => plan(broken), e => ['"about"', 'bad-line: "opening"', 'bad-line: "expect"', 'needs "private"', 'oops: unknown'].every(p => e.message.includes(p)));

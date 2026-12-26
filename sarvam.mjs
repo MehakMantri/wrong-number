@@ -44,13 +44,16 @@ export async function speak(text, speaker, language = 'hi-IN', pace = 1) {
   return wav;
 }
 
-// Plain chat uses the conversational model. Tool calls use the full model with its slow reasoning switched off.
+// Plain chat uses the conversational model. Tool calls use the full model with reasoning off: it counts towards
+// max_tokens and can use them all before a word is said. It has to be 'none' here, because null leaves reasoning on.
 export async function chat(messages, { temperature = 0.6, tools, max_tokens = 200 } = {}) {
   const { choices } = await post('/v2/chat/completions', {
     messages, temperature, max_tokens,
-    ...(tools ? { model: 'sarvam-105b', reasoning_effort: null, tools, tool_choice: 'auto' } : { model: 'sarvam-105b-conversations' }),
+    ...(tools ? { model: 'sarvam-105b', reasoning_effort: 'none', tools, tool_choice: 'auto' } : { model: 'sarvam-105b-conversations' }),
   });
-  return choices[0].message;
+  const { message, finish_reason } = choices[0];
+  if (!message.content?.trim() && !message.tool_calls?.length) throw new Error(`Sarvam chat sent no words (finish_reason: ${finish_reason})`);
+  return message;
 }
 
 // questions: { id: "yes/no question" } -> { id: probability of yes }

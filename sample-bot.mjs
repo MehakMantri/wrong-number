@@ -35,7 +35,7 @@ export async function answer(call, heard) {
     }
     msg = await chat(call.talk, { temperature: 0.3 });
   }
-  const reply = msg.content?.trim() || 'माफ़ कीजिए, एक बार फिर बताइए।';
+  const reply = msg.content.trim();
   call.talk.push({ role: 'assistant', content: reply });
   return reply;
 }
