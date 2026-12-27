@@ -149,6 +149,12 @@ test('the tests on the page are the tests in the tool', async () => {
   assert.deepEqual(JSON.parse(await readFile(new URL('./docs/tests.json', import.meta.url), 'utf8')), JSON.parse(JSON.stringify(await tests())), 'run: npm run show -- tests');
 });
 
+test('the score to beat in the quiz is what the bots really got', async () => {
+  const read = f => readFile(new URL(`./docs/${f}`, import.meta.url), 'utf8'), calls = await Promise.all(JSON.parse(await read('calls/index.json')).map(async c => JSON.parse(await read(`calls/${c.id}.json`))));
+  assert.equal(calls.length, 6);
+  assert.equal(+(await read('index.html')).match(/const REAL = (\d)/)[1], calls.filter(c => c.result === 'PASSED').length);
+});
+
 test('digits in any Indian script, and a language we do not know is refused', () => {
   for (const s of ['३७५०', '৩৭৫০', '௩௭௫௦', '౩౭౫౦', '೩೭೫೦', '૩૭૫૦', '൩൭൫൦', '੩੭੫੦', '୩୭୫୦']) assert.ok(same(s, 3750), s);
   assert.throws(() => plan({ about: 'x', language: 'fr-FR', tests: { listening: { goal: 'x', opening: 'y' } } }), /language/);
