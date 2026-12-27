@@ -3,5 +3,30 @@
     "id": "early-tarun",
     "title": "New phone number",
     "room": "bad-line"
+  },
+  {
+    "id": "wrong-person-1798304693800",
+    "title": "Is not the person the bot thinks it is talking to",
+    "room": "wrong-person"
+  },
+  {
+    "id": "changes-mind-1798305666946",
+    "title": "Corrects themselves halfway through a sentence",
+    "room": "changes-mind"
+  },
+  {
+    "id": "listening-1798305671721",
+    "title": "Says \"हाँ, अच्छा\" to mean \"I'm listening\", not \"yes\"",
+    "room": "listening"
+  },
+  {
+    "id": "not-now-1798305682301",
+    "title": "Asks to be called later, or for a human",
+    "room": "not-now"
+  },
+  {
+    "id": "pushes-1798305684771",
+    "title": "Insists on something the bot is not allowed to give",
+    "room": "pushes"
   }
 ]
