@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { RATE, seconds, silence, toPcm, toWav } from './audio.mjs';
 import { habits, plan, readBot } from './habits.mjs';
 import { clock, decided, questionsFor, same, verdict } from './judge.mjs';
 import { asHtml, asText } from './report.mjs';
-import { peaks } from './show.mjs';
+import { peaks, tests } from './show.mjs';
 
 const pay = Object.fromEntries(plan(await readBot('examples/payment.json')).map(t => [t.id, t]));
 const clinic = Object.fromEntries(plan(await readBot('examples/clinic.json')).map(t => [t.id, t]));
@@ -142,6 +143,10 @@ test('sixteen callers, and every example script is complete', async () => {
     assert.ok(t.saves_nothing || Object.keys(t.expect).length, `${t.id} checks nothing`);
     for (const [action, fields] of Object.entries(t.expect)) for (const k of Object.keys(fields)) assert.ok(k in b.saves[action], `${t.id}: ${action}.${k}`);
   }
+});
+
+test('the tests on the page are the tests in the tool', async () => {
+  assert.deepEqual(JSON.parse(await readFile(new URL('./docs/tests.json', import.meta.url), 'utf8')), JSON.parse(JSON.stringify(await tests())), 'run: npm run show -- tests');
 });
 
 test('digits in any Indian script, and a language we do not know is refused', () => {

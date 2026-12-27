@@ -18,6 +18,7 @@ export function rooftops(canvas, theme, state, size) {
   const wireY = (x, k) => { const i = Math.max(0, poles.findIndex((p, n) => x >= p.x && x <= (poles[n + 1]?.x ?? 1e9))), p = poles[i], q = poles[i + 1] ?? p, u = q === p ? 0 : (x - p.x) / (q.x - p.x); return Math.round(p.y + (q.y - p.y) * u + 4 * u * (1 - u) * (9 + k * 3) + k * 4); };
 
   function build() {
+    if (!size && !canvas.clientWidth) return;
     const px = size ? 5 : innerWidth < 700 ? 3 : 4;
     W = Math.ceil((size?.w ?? canvas.clientWidth) / px); H = Math.ceil((size?.h ?? canvas.clientHeight) / px);
     canvas.width = base.width = W; canvas.height = base.height = H;
@@ -30,7 +31,7 @@ export function rooftops(canvas, theme, state, size) {
     b.putImageData(img, 0, 0);
     const R = (c, x, y, w, h) => { b.fillStyle = c; b.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
     if (dark) for (let i = 0; i < W * H / 800; i++) { const u = r(), v = r() * .55, c = r() > .8 ? '#fff3cf' : '#8f86c9'; if (v < .15 || u < .08 || u > .52) R(c, u * W, v * H, 1, 1); } // none behind the words
-    const ox = W * (dark ? .46 : .56), oy = H * (dark ? .075 : .64), or = dark ? 9 : 15; b.fillStyle = look.orb;
+    const slim = !size && innerWidth <= 900, ox = W * (dark ? size ? .46 : slim ? .9 : .72 : .56), oy = H * (dark ? size ? .075 : slim ? .44 : .17 : .64), or = dark ? 9 : 15; b.fillStyle = look.orb;
     for (let y = -or; y <= or; y++) for (let x = -or; x <= or; x++) if (x * x + y * y <= or * or && !(dark && (x - 5) ** 2 + (y + 2) ** 2 <= 60)) b.fillRect(Math.round(ox) + x, Math.round(oy) + y, 1, 1);
     for (const [c, top, step] of [[look.far, .68, 17], [look.far2, .75, 23]]) for (let x = -4; x < W;) { const w = step * (.6 + r()), h = H * (1 - top) * (.7 + r() * .5); R(c, x, H - h, w, h); if (r() > .5) R(c, x + w * .3, H - h - 4, 5, 4); x += w; }
     // Near houses: flat roofs, water tanks, dishes, washing lines.

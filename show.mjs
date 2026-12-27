@@ -1,7 +1,9 @@
 // Usage: npm run show -- <call id>   Puts one finished call from calls/ on the web page in docs/.
+//        npm run show -- tests       Rewrites the list of tests on the page from habits.mjs and examples/.
 import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { RATE, toPcm } from './audio.mjs';
+import { habits, readBot } from './habits.mjs';
 
 const BARS = 160;
 
@@ -25,10 +27,17 @@ export async function show(id) {
   const mp3 = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', `calls/${id}.wav`, '-b:a', '64k', `docs/calls/${id}.mp3`]);
   if (mp3.error || mp3.status) throw mp3.error ?? new Error(`ffmpeg: ${mp3.stderr}`);
   const { about, line, result, failure, saw_saved_data, turns } = report;
-  const page = { id, room: report.test, digits: report.digits, title: report.title ?? about, line, result, failure, saw_saved_data, seconds: pcm.length / 2 / RATE, peaks: peaks(pcm), turns: turns.map(({ who, start, text, en }) => ({ who, start, text, en })) };
+  const page = { id, room: report.test, digits: report.digits, title: report.title ?? about, line, language: report.language, result, failure, saw_saved_data, seconds: pcm.length / 2 / RATE, peaks: peaks(pcm), turns: turns.map(({ who, start, text, en }) => ({ who, start, text, en })) };
   await writeFile(`docs/calls/${id}.json`, JSON.stringify(page));
   const list = JSON.parse(await readFile('docs/calls/index.json', 'utf8').catch(() => '[]')).filter(c => c.id !== id);
   await writeFile('docs/calls/index.json', JSON.stringify([...list.filter(c => c.room !== report.test), { id, title: page.title, room: report.test }], null, 2) + '\n');
 }
 
-if (process.argv[1]?.endsWith('show.mjs')) await show(process.argv[2]).then(() => console.log('Added to docs/'), e => { console.error(e.message); process.exitCode = 1; });
+const at = f => new URL(f, import.meta.url);
+export async function tests() {
+  const list = async f => Object.entries((await readBot(at(`examples/${f}.json`))).tests).map(([id, { opening, en, language, expect }]) => [id, { opening, en, language, expect }]);
+  const bots = {}; for (const f of ['payment', 'delivery', 'clinic', 'neighbours']) bots[f] = Object.fromEntries(await list(f));
+  return { callers: Object.fromEntries(Object.entries(habits).map(([id, { about, fails, advanced }]) => [id, { about, fails, advanced }])), bots };
+}
+
+if (process.argv[1]?.endsWith('show.mjs')) await (process.argv[2] === 'tests' ? tests().then(t => writeFile(at('docs/tests.json'), JSON.stringify(t, null, 1) + '\n')) : show(process.argv[2])).then(() => console.log('Added to docs/'), e => { console.error(e.message); process.exitCode = 1; });
