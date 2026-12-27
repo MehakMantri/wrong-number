@@ -5,7 +5,7 @@ const YES = 0.7;
 const plain = v => String(v).trim().toLowerCase().replace(/\s+/g, ' ');
 
 // Bots write the same answer in many ways: "3,750 rupees", "+91 55501 98432", "शाम 6 बजे".
-const ascii = v => String(v).replace(/[०-९]/g, d => d.charCodeAt(0) - 0x966);
+const ascii = v => String(v).replace(/[०-९০-৯੦-੯૦-૯୦-୯௦-௯౦-౯೦-೯൦-൯]/g, d => (d.charCodeAt(0) & 0x7f) - 0x66); // every Indian script keeps its digits in the same place
 const only = list => (list.length === 1 ? list[0] : NaN); // two different answers are not an answer
 const amount = v => only((ascii(v).replace(/(\d),(?=\d)/g, '$1').match(/-?\d+(\.\d+)?/g) ?? []).map(Number));
 const phone = v => { const d = ascii(v).replace(/\D/g, ''); return d.length === 12 && d.startsWith('91') ? d.slice(2) : d.length === 11 && d.startsWith('0') ? d.slice(1) : d; };

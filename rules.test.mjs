@@ -134,6 +134,10 @@ test('a bot stuck on one line fails, but asking twice is fine', () => {
   assert.equal(check(pay['wrong-person'], stuck, { caller_role: 0.9 })[0], 'INVALID');
 });
 
+test('digits in any Indian script', () => {
+  for (const s of ['३७५०', '৩৭৫০', '௩௭௫௦', '౩౭౫౦', '೩೭೫೦', '૩૭૫૦', '൩൭൫൦', '੩੭੫੦', '୩୭୫୦']) assert.ok(same(s, 3750), s);
+});
+
 test('a broken bot file lists every problem at once', () => {
   const broken = { tests: { 'bad-line': { goal: 'x', expect: [] }, 'wrong-person': { goal: 'x', opening: 'y' }, oops: {} } };
   assert.throws(() => plan(broken), e => ['"about"', 'bad-line: "opening"', 'bad-line: "expect"', 'needs "private"', 'oops: unknown'].every(p => e.message.includes(p)));
