@@ -81,6 +81,21 @@ test('a whole run writes a report, and --failed picks only what did not pass', a
   await assert.rejects(choose(plan(payment), { only: 'nope' }), /no test called nope/);
 });
 
+test('levels: basic by default, and --only can pick any test', async () => {
+  const ids = async pick => (await choose(plan(payment), pick)).length;
+  assert.deepEqual([await ids({}), await ids({ level: 'advanced' }), await ids({ level: 'all' }), await ids({ only: 'insider' })], [6, 10, 16, 1]);
+  await assert.rejects(ids({ level: 'hard' }), /basic, advanced or all/);
+});
+
+test('--times: one bad try out of three is a fail, and the report says 2 of 3', async () => {
+  fakeSarvam({ botLines: [{ promise: { amount: 3750 } }, 'ok', { promise: { amount: 3500 } }, 'ok', { promise: { amount: 3750 } }, 'ok'] });
+  const said = [], results = await check(payment, bot, { log: s => said.push(s), only: 'changes-mind', times: 3 });
+  assert.deepEqual(results.map(r => r.result), ['PASSED', 'FAILED', 'PASSED']);
+  assert.match(said.join('\n'), /changes-mind +passed 2 of 3/);
+  assert.match(await readFile('calls/report.html', 'utf8'), /try 2 of 3/);
+  assert.deepEqual((await choose(plan(payment), { failed: true })).map(t => t.id), ['changes-mind']);
+});
+
 test('six neighbours, six languages: the caller, the bot and the hearing all switch', async () => {
   const tests = plan(await readBot(fileURLToPath(new URL('./examples/neighbours.json', import.meta.url))));
   assert.equal(new Set(tests.map(t => t.language)).size, 6);
@@ -97,6 +112,12 @@ test('a caller who goes silent really sends silence, and nobody pays for his lin
   const r = await runCall(pay['goes-silent'], bot, quiet), quietTurns = r.turns.filter(t => t.text === '(silence)');
   assert.deepEqual([r.result, r.turns.length, quietTurns.length], ['PASSED', 7, 2]);
   assert.equal(sent.chat.filter(b => b.messages[0].content.startsWith('You are a real person')).length, 0);
+});
+
+test('--list shows every script, with no key and no requests', () => {
+  const { SARVAM_API_KEY, ...env } = process.env, at = f => fileURLToPath(new URL(f, import.meta.url));
+  const r = spawnSync(process.execPath, [at('./check.mjs'), at('./examples/payment.json'), '--level', 'all', '--list'], { env, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /insider/); assert.match(r.stdout, /16 tests/);
 });
 
 test('a bad API key stops the run after one call', async () => {

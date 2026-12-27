@@ -11,6 +11,21 @@ From an early test call to a sample bot:
 
 Polite, quick and wrong.
 
+## How it works
+
+```mermaid
+flowchart TD
+  A[Describe your bot in one JSON file] --> B[Pick your tests: 6 basic, 10 advanced]
+  B --> C[Read every script for free with --list]
+  C --> D[An AI caller phones your bot]
+  D --> E{Did it save the right thing and follow its rules?}
+  E -->|Yes| F[PASSED]
+  E -->|No| G[FAILED: the moment, the reason and a fix]
+  G --> H[Fix your bot, then run --failed]
+  H --> D
+  F --> I[Add it to your release checks]
+```
+
 ## Six basic callers, for any bot
 
 | Test | The caller | Your bot fails if |
@@ -51,6 +66,14 @@ npm run check -- examples/payment.json --only changes-mind
 ```
 
 That calls the included sample bot, which makes mistakes on purpose. Put `CAREFUL=1` in front to call the same bot with better rules. You're always told how many calls will be made, and asked first.
+
+See every script for free, with no key: `npm run check -- examples/payment.json --level all --list`
+
+| Add | To |
+|---|---|
+| `--level advanced` or `--level all` | run the harder callers |
+| `--times 3` | run each test three times, because a bot can pass once by luck |
+| `--failed` | run only what didn't pass last time |
 
 Scripts are ready for a [payment bot](examples/payment.json), a [food delivery bot](examples/delivery.json) and a [clinic](examples/clinic.json).
 
