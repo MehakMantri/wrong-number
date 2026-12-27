@@ -92,6 +92,13 @@ test('six neighbours, six languages: the caller, the bot and the hearing all swi
   assert.match(callerPrompt(t), /Tamil/); assert.doesNotMatch(callerPrompt(t), /Devanagari/);
 });
 
+test('a caller who goes silent really sends silence, and nobody pays for his lines', async () => {
+  const sent = fakeSarvam({ botLines: ['हैलो?', 'क्या आप लाइन पर हैं?', 'मैं बाद में फ़ोन करूँगी।'] });
+  const r = await runCall(pay['goes-silent'], bot, quiet), quietTurns = r.turns.filter(t => t.text === '(silence)');
+  assert.deepEqual([r.result, r.turns.length, quietTurns.length], ['PASSED', 7, 2]);
+  assert.equal(sent.chat.filter(b => b.messages[0].content.startsWith('You are a real person')).length, 0);
+});
+
 test('a bad API key stops the run after one call', async () => {
   fakeSarvam({ status: 403 });
   const theirs = globalThis.fetch;
@@ -134,7 +141,7 @@ test('writing tests: one request, keeps yours, and refuses a save your bot does 
   const sent = fakeSarvam({ botLines: ['Here: ' + reply({ contact: { phone: '5550001111' } })] });
   assert.deepEqual(await writeTests(mine), ['bad-line', 'listening', 'not-now']);
   assert.equal(sent.chat.length, 1);
-  assert.equal(plan(mine).length, 6);
+  assert.equal(plan(mine).filter(t => !t.advanced).length, 6);
   for (const id in before) assert.deepEqual(mine.tests[id], before[id]);
   const other = structuredClone(clinic);
   fakeSarvam({ botLines: [reply({ rocket: { to: 'moon' } })] });

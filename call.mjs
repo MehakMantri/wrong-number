@@ -48,6 +48,8 @@ export async function runCall(test, url, { log = console.log, full = false } = {
       if (extra.saved && Object.keys(extra.saved).length) log(`              saved ${JSON.stringify(extra.saved)}`);
       if (over || i === MAX_TURNS || (!full && decided(test, extra.saved))) break;
       history.push({ role: 'user', content: said || '(silence)' });
+      // Real silence on the line, twice. It is never written or spoken by Sarvam, so it costs nothing extra.
+      if (test.silent && i) { const quiet = silence(4); record('caller', '(silence)', quiet); wav = toWav(quiet); over = i === 2; continue; }
       const line = i ? (await chat(history, { temperature: 0.8 })).content.trim() : test.opening;
       history.push({ role: 'assistant', content: line });
       const text = line.replace('[END]', '').trim();

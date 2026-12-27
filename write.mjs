@@ -1,11 +1,13 @@
-// Usage: npm run write -- <bot file>   Sarvam 105B writes any of the six tests the file does not have yet. One request.
+// Usage: npm run write -- <bot file> [--advanced]   Sarvam 105B writes the tests the file does not have yet. One request.
+// Without --advanced it writes the six basic ones.
 import { writeFile } from 'node:fs/promises';
 import { habits, plan, readBot } from './habits.mjs';
+import { languages } from './languages.mjs';
 import { chat } from './sarvam.mjs';
 
-export async function writeTests(bot) {
+export async function writeTests(bot, advanced = false) {
   if (!bot.about || typeof bot.saves !== 'object') throw new Error('Your bot file needs "about" (what the bot does) and "saves" (what it can save). See examples/clinic.json');
-  const todo = Object.entries(habits).filter(([id, h]) => !bot.tests?.[id] && (!h.needs || bot[h.needs]));
+  const todo = Object.entries(habits).filter(([id, h]) => !!h.advanced === advanced && !bot.tests?.[id] && (!h.needs || bot[h.needs]));
   if (!todo.length) return [];
   const { content } = await chat([{ role: 'user', content: `Write test callers for a voice bot in India.
 The bot: ${bot.about}
@@ -18,8 +20,8 @@ ${todo.map(([id, h]) => `- "${id}": ${h.write}`).join('\n')}
 
 Reply with only a JSON object: {"<id>": {"goal": "...", "opening": "...", "expect": {...}}}
 goal: in English, who the caller is and exactly what they want, starting with "You".
-opening: the caller's first spoken words, one or two natural sentences, Hindi in Devanagari, numbers as spoken words. Use made-up people. Phone numbers must start with 555.
-expect: what the bot should have saved by the end, using only the names above. Leave it out if nothing should be saved.` }], { temperature: 0.4, max_tokens: 2000 });
+opening: the caller's first spoken words, one or two natural sentences in ${languages[bot.language ?? 'hi-IN']?.name ?? 'Hindi'}, in its own script, numbers as spoken words. Use made-up people. The caller is a woman in "wrong-person" and a man in all the others. Phone numbers must start with 555.
+expect: what the bot should have saved by the end, using only the names above. Leave it out if nothing should be saved.` }], { temperature: 0.4, max_tokens: 4000 });
   let made;
   try { made = JSON.parse(content.slice(content.indexOf('{'), content.lastIndexOf('}') + 1)); } catch { throw new Error('Sarvam did not return usable tests. Nothing was changed; try again.'); }
   const fresh = Object.fromEntries(todo.map(([id]) => [id, made[id]]).filter(([, t]) => t));
@@ -36,9 +38,9 @@ expect: what the bot should have saved by the end, using only the names above. L
 
 if (process.argv[1]?.endsWith('write.mjs')) {
   try {
-    const file = process.argv[2];
-    if (!file) throw new Error('Usage: npm run write -- <bot file>');
-    const bot = await readBot(file), added = await writeTests(bot);
+    const args = process.argv.slice(2), advanced = args.includes('--advanced'), file = args.find(a => !a.startsWith('--'));
+    if (!file) throw new Error('Usage: npm run write -- <bot file> [--advanced]');
+    const bot = await readBot(file), added = await writeTests(bot, advanced);
     if (added.length) await writeFile(file, JSON.stringify(bot, null, 2) + '\n');
     console.log(added.length ? `Added ${added.join(', ')} to ${file}. Read them before you run them, especially "expect".` : 'Your file already has every test it can use.');
   } catch (e) { console.error(e.message); process.exitCode = 1; }

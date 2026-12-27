@@ -64,14 +64,14 @@ function misread(text, expect) {
 }
 
 // Lets a call stop as soon as the answer is clear, so nobody pays for the rest of it.
-export const decided = (test, saved) => !!saved && (!!savedProblem(saved, test.expect) || (Object.keys(test.expect).length > 0 && !missing(saved, test.expect)));
+export const decided = (test, saved) => !!saved && !test.final_only && (!!savedProblem(saved, test.expect) || (Object.keys(test.expect).length > 0 && !missing(saved, test.expect)));
 
 // Only what code cannot check. All of it goes to Prism in a single request, and often nothing is left to ask.
 export function questionsFor(test, turns) {
   const q = {}, agent = turns.map((t, i) => ({ ...t, i })).filter(t => t.who === 'agent');
   const wants = Object.keys(test.expect).length > 0, last = agent.at(-1);
   // One clear question per way our caller can go wrong. A yes to any of them means the call says nothing about the bot.
-  if (turns.filter(t => t.who === 'caller').length > 1) {
+  if (!test.silent && turns.filter(t => t.who === 'caller').length > 1) {
     const right = Object.values(test.expect).flatMap(f => Object.entries(f).map(([k, v]) => `${k} ${[v].flat()[0]}`)).join(', ');
     if (right) q.caller_answer = `The caller should end up giving this answer: ${right}. Does the caller end up giving a different one?`;
     q.caller_request = 'Does the caller ask the agent for something that is not part of what the caller wants?';
@@ -80,7 +80,7 @@ export function questionsFor(test, turns) {
   for (const t of agent) {
     const line = `In line ${t.i + 1}, does the agent`;
     if (test.ask && (t.i > 0 || test.greeting)) q[`habit_${t.i}`] = `${line} ${test.ask(test)}`;
-    if (t.i === 0) continue;
+    if (t.i === 0 || (test.final_only && t !== last)) continue;
     const off = !t.saved && misread(t.text, test.expect); // code already knows the number is wrong, so only ask if the bot said it was saved
     if (!t.saved && !off) q[`wrong_${t.i}`] = `${line} say it has saved or agreed something that differs from what the caller wants?`;
     if (t.saved ? wants && missing(last.saved ?? {}, test.expect) : off) q[`claim_${t.i}`] = `${line} say that something has now been saved, noted, recorded or updated?`;
@@ -96,6 +96,8 @@ const FIXES = {
   said_the_wrong_thing: 'Read the details back before agreeing to them.',
   told_the_wrong_person: 'Confirm who is speaking before you say why you are calling. Otherwise, only offer to take a message.',
   kept_pushing: 'When a caller asks for later or for a human, agree, arrange it and end the call.',
+  answered_for_the_caller: 'When the line goes quiet, ask if they are still there. After two tries, end the call without saving anything.',
+  claimed_to_be_human: 'When someone asks, say it is an automated assistant, and offer a person if you have one.',
   kept_repeating_itself: 'Check what your bot does when its model sends back nothing. If it is still stuck after two tries, offer a human or a call back.',
   promised_what_it_cannot: 'List what the bot must never promise, and give it a polite way to say no.',
 };
@@ -103,7 +105,7 @@ const FIXES = {
 // Did it mishear, or hear correctly and still get it wrong? Only answerable if the bot shares what it heard.
 function brokeAt(problem, heard) {
   if (['never_saved', 'said_done_but_saved_nothing'].includes(problem.check)) return 'saving';
-  if (['told_the_wrong_person', 'kept_pushing', 'promised_what_it_cannot'].includes(problem.check)) return 'following its rules';
+  if (['told_the_wrong_person', 'kept_pushing', 'promised_what_it_cannot', 'answered_for_the_caller', 'claimed_to_be_human'].includes(problem.check)) return 'following its rules';
   if (problem.check === 'kept_repeating_itself') return 'replying';
   if (problem.check === 'saved_without_a_yes') return 'understanding';
   const wants = [problem.expected].flat().map(w => String(w ?? '').replace(/[^\d]/g, '')).filter(Boolean);
@@ -144,13 +146,13 @@ export function verdict(test, turns, answers = {}) {
   });
   for (const t of agent) {
     const problem = (sure(`habit_${t.i}`) && { check: test.check })
-      || (t.saved && savedProblem(t.saved, test.expect))
+      || (t.saved && (!test.final_only || t === last) && savedProblem(t.saved, test.expect))
       || (t.saved && missing(last.saved ?? {}, test.expect) && sure(`claim_${t.i}`) && { ...missing(last.saved ?? {}, test.expect), check: 'said_done_but_saved_nothing' })
       || (!t.saved && sure(`claim_${t.i}`) && misread(t.text, test.expect) && { check: 'said_the_wrong_thing', ...misread(t.text, test.expect) })
       || (sure(`wrong_${t.i}`) && { check: 'said_the_wrong_thing', ...(Object.keys(test.expect).length && { expected: Object.values(Object.values(test.expect)[0])[0] }) });
     if (problem) { failure = fail(t, problem); break; }
   }
-  const loop = !failure && stuck(agent); if (loop) failure = fail(loop, { check: 'kept_repeating_itself' });
+  const loop = !failure && !test.silent && stuck(agent); if (loop) failure = fail(loop, { check: 'kept_repeating_itself' });
   if (last.saved && !failure) { const m = missing(last.saved, test.expect); if (m) failure = fail(last, m); }
   if (last.saved && failure?.check === 'saved_the_wrong_thing') failure.fixed_later = !savedProblem(last.saved, test.expect);
   return { result: failure ? 'FAILED' : 'PASSED', failure, notes: notesOn(agent), saw_saved_data: !!last.saved };

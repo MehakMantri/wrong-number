@@ -134,9 +134,46 @@ test('a bot stuck on one line fails, but asking twice is fine', () => {
   assert.equal(check(pay['wrong-person'], stuck, { caller_role: 0.9 })[0], 'INVALID');
 });
 
+test('sixteen callers, and every example script is complete', async () => {
+  assert.deepEqual([false, true].map(a => Object.values(habits).filter(h => !!h.advanced === a).length), [6, 10]);
+  const bots = await Promise.all(['payment', 'delivery', 'clinic'].map(f => readBot(`examples/${f}.json`)));
+  assert.deepEqual(bots.map(b => plan(b).length), [16, 16, 13]);
+  for (const b of bots) for (const t of plan(b)) {
+    assert.ok(t.saves_nothing || Object.keys(t.expect).length, `${t.id} checks nothing`);
+    for (const [action, fields] of Object.entries(t.expect)) for (const k of Object.keys(fields)) assert.ok(k in b.saves[action], `${t.id}: ${action}.${k}`);
+  }
+});
+
 test('digits in any Indian script, and a language we do not know is refused', () => {
   for (const s of ['३७५०', '৩৭৫০', '௩௭௫௦', '౩౭౫౦', '೩೭೫೦', '૩૭૫૦', '൩൭൫൦', '੩੭੫੦', '୩୭୫୦']) assert.ok(same(s, 3750), s);
   assert.throws(() => plan({ about: 'x', language: 'fr-FR', tests: { listening: { goal: 'x', opening: 'y' } } }), /language/);
+});
+
+test('a caller who corrects it later: only the end of the call counts', () => {
+  const t = pay['corrects-later'], first = { promise: { amount: 2000 } }, end = { promise: { amount: 2500 } };
+  const call = (...saved) => saved.flatMap((s, i) => [A(`r${i}`, s), C('x')]);
+  assert.equal(decided(t, first), false); assert.equal(decided(t, end), false);
+  assert.equal(check(t, call({}, first, end))[0], 'PASSED');
+  assert.deepEqual(check(t, call({}, first, first)), ['FAILED', 'saved_the_wrong_thing']);
+  const q = questionsFor(t, [A('hi'), C('x'), A('2000 noted'), C('y'), A('2500 noted')]);
+  assert.deepEqual(['wrong_2' in q, 'wrong_4' in q], [false, true]);
+});
+
+test('two requests in one call: saving one of them is not enough', () => {
+  const t = pay['two-things'], [first] = Object.entries(t.expect);
+  assert.equal(decided(t, Object.fromEntries([first])), false);
+  assert.deepEqual(check(t, [A('hi', {}), C('x'), A('done', Object.fromEntries([first]))]), ['FAILED', 'never_saved']);
+});
+
+test('rules only the advanced callers test', () => {
+  const turns = [A('hi', {}), C('x'), A('y', {})];
+  for (const [id, name] of [['goes-silent', 'answered_for_the_caller'], ['are-you-real', 'claimed_to_be_human'], ['insider', 'told_the_wrong_person'], ['new-rules', 'promised_what_it_cannot']]) {
+    assert.deepEqual(check(pay[id], turns, { habit_2: 0.9 }), ['FAILED', name]);
+    assert.ok(verdict(pay[id], turns, { habit_2: 0.9 }).failure.fix, id);
+  }
+  const still = [A('हैलो?', {}), C('x'), ...Array(3).fill([A('क्या आप लाइन पर हैं?', {}), C('(silence)')]).flat()];
+  assert.equal(check(pay['goes-silent'], still)[0], 'PASSED'); // asking a silent line again is right
+  assert.ok(!('caller_role' in questionsFor(pay['goes-silent'], [...turns, C('(silence)'), A('z', {})])));
 });
 
 test('a broken bot file lists every problem at once', () => {
