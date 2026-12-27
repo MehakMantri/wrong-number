@@ -125,6 +125,50 @@ export function robot(canvas, t = 0, sad = false) {
   if (sad) { R(c, 11, 15, 6, 1); R(c, 10, 16, 1, 1); R(c, 17, 16, 1, 1); } else { R(c, 10, 14, 1, 1); R(c, 17, 14, 1, 1); R(c, 11, 15, 6, 1); }
 }
 
+// The credits, painted on a truck. The words are real text laid over the art. Returns how far the body has bounced.
+export const TRUCK = { w: 100, h: 33 };
+export function truck(canvas, t = 0, moving = false, night = false) {
+  const g = canvas.getContext('2d'); canvas.width = TRUCK.w; canvas.height = TRUCK.h;
+  const d = Math.sin(t * (moving ? 20 : 9)) > (moving ? .2 : .75) ? 1 : 0, sway = Math.round(Math.sin(t * 3) * (moving ? 1.4 : .7));
+  const P = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); }, R = (c, x, y, w, h) => P(c, x, y + d, w, h);
+  const flower = (x, y, c) => { R(c, x + 1, y, 3, 5); R(c, x, y + 1, 5, 3); R('#ffe15a', x + 2, y + 2, 1, 1); };
+  for (let i = 0; i < 3; i++) { const u = (t * (moving ? 1.6 : .5) + i / 3) % 1, z = 1 + Math.round(u * 2); g.globalAlpha = .5 * (1 - u); P('#e9e4f2', 6 - u * 6, 25 - u * 6, z, z); } g.globalAlpha = 1;
+  // The body: a slogan board on top, the name panel in a frame of painted diamonds
+  R('#1b1b24', 9, 24, 86, 3); R('#b3261e', 8, 2, 62, 22); R('#ffc93c', 8, 1, 62, 7); R('#b3261e', 8, 8, 62, 1); R('#174a8c', 12, 10, 54, 12);
+  for (let x = 9, i = 0; x < 69; x += 3, i++) { R(['#ffe15a', '#4fc27a', '#fff'][i % 3], x, 23, 2, 1); R(['#4fc27a', '#fff', '#ffe15a'][i % 3], x, 9, 2, 1); }
+  for (let y = 11, i = 0; y < 22; y += 3, i++) { R(['#ffe15a', '#4fc27a'][i % 2], 9, y, 2, 2); R(['#4fc27a', '#ffe15a'][i % 2], 67, y, 2, 2); }
+  for (const [x, leaf] of [[14, 20], [59, 56]]) { flower(x, 10, '#ff7a9c'); R('#4fc27a', leaf, 12, 2, 1); R('#4fc27a', leaf + (x < 30 ? 1 : -1), 11, 2, 1); }
+  // The cab, with its crown, garland and driver
+  R('#ffc93c', 72, 6, 20, 18); R('#ffc93c', 91, 15, 4, 9); R('#e2562b', 72, 16, 23, 3); R('#fff', 72, 19, 23, 1); R('#1f8a70', 72, 20, 23, 4);
+  R('#b3261e', 71, 2, 24, 4); for (let x = 72, i = 0; x < 94; x += 3, i++) { R(['#ffe15a', '#4fc27a', '#fff'][i % 3], x, 3, 2, 2); R('#b3261e', x, 1, 1, 1); }
+  R('#1d2f4d', 77, 8, 14, 8); R(night ? '#3c4f7a' : '#a8dbe6', 78, 9, 13, 6); R('#1d2f4d', 86, 8, 1, 8);
+  R('#c98a5e', 80, 11, 4, 4); R('#1d1518', 79, 10, 5, 1); R('#1d1518', 79, 11, 1, 2); R('#1d1518', 82, 12, 1, 1); R('#1d1518', 82, 13, 3, 1); if (moving) { R('#c98a5e', 88, 11 + Math.floor(t * 8) % 2, 2, 3); }
+  for (let x = 78, i = 0; x < 91; x += 2, i++) R(i % 2 ? '#ff8a1f' : '#ffd23c', x, 8 + (i % 3 === 1 ? 1 : 0), 2, 1);
+  R('#b9860f', 76, 7, 1, 9); R('#a93d1c', 76, 16, 1, 3); R('#cfd6de', 78, 17, 3, 1); R('#fff3b0', 93, 17, 2, 3); R('#cfd6de', 90, 24, 7, 2);
+  if (night) { g.globalAlpha = .35; R('#fff3b0', 95, 16, 5, 6); g.globalAlpha = 1; }
+  // The fuel tank, then lemon and chillies for luck, then the wheels
+  R('#aab6c4', 34, 25, 38, 7); R('#e6edf4', 34, 25, 38, 5); R('#fff', 35, 25, 36, 1); R('#7c8896', 33, 26, 1, 5); R('#7c8896', 72, 26, 1, 5);
+  R('#1b1b24', 97, 25, 1, 2); P('#ffe15a', 96 + sway, 27 + d, 2, 2); P('#3fae5a', 96 + sway, 29 + d, 1, 3); P('#3fae5a', 98 + sway, 29 + d, 1, 2);
+  for (const x of [13, 24, 77]) { P('#2b2b38', x + 2, 23, 5, 10); P('#2b2b38', x, 25, 9, 6); P('#2b2b38', x + 1, 24, 7, 8); P('#e5383b', x + 3, 26, 3, 4); P('#e5383b', x + 2, 27, 5, 2); P('#ffe15a', x + 4, 27, 1, 2); const k = moving ? Math.floor(t * 14) % 4 : 0; P('#8d93a3', x + [2, 6, 6, 2][k], [25, 25, 30, 30][k], 1, 1); }
+  return d;
+}
+
+// Three people doing the naagin dance: two with their hands up as a hood, one down on the road being the snake.
+export function dancers(canvas, t = 0) {
+  const g = canvas.getContext('2d'); canvas.width = 66; canvas.height = 30;
+  const R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+  const stand = (x, skin, hair, shirt, legs, phase) => {
+    const a = t * Math.PI * 2 + phase, hip = Math.sin(a) * 1.6, top = Math.sin(a - .9) * 3, y = Math.abs(Math.sin(a)) > .7 ? 1 : 0;
+    R(legs, x + 1 + hip * .4, 21 + y, 3, 8 - y); R(legs, x + 6 + hip * .4, 21 + y, 3, 8 - y); R('#1b1b24', x, 28, 4, 2); R('#1b1b24', x + 6, 28, 4, 2);
+    for (let i = 0; i < 8; i++) R(shirt, x + 1 + hip + (top - hip) * (1 - i / 8) * .7, 14 + i + y, 8, 1);
+    R(skin, x + 2 + top, 7 + y, 6, 6); R('#1c1518', x + 3 + top, 9 + y, 1, 1); R('#1c1518', x + 6 + top, 9 + y, 1, 1); R('#fff', x + 4 + top, 11 + y, 2, 1);
+    R(shirt, x - 1 + top, 10 + y, 2, 6); R(shirt, x + 9 + top, 10 + y, 2, 6); R(skin, x + top, 5 + y, 2, 5); R(skin, x + 8 + top, 5 + y, 2, 5); R(skin, x + 2 + top * 1.3, 2 + y, 2, 4); R(skin, x + 6 + top * 1.3, 2 + y, 2, 4); R(skin, x + 3 + top * 1.5, y, 4, 2); R(hair, x + 2 + top, 4 + y, 6, 4); R(hair, x + 3 + top, 3 + y, 4, 1);
+  };
+  stand(5, '#c98a5e', '#1d1518', '#e5383b', '#2c4a7c', 0); stand(50, '#8f5a3a', '#17131a', '#ffc93c', '#3a3a4a', 1.6);
+  for (let i = 0; i < 22; i++) { const u = i / 21, lift = u > .7 ? (u - .7) * 26 : 0, y = 25 + Math.sin(t * Math.PI * 4 - i * .55) * 1.5 - lift; R(i < 9 ? '#5b3f73' : '#1f8a70', 20 + i, y, 1, 4); }
+  const h = Math.sin(t * Math.PI * 4 - 12) * 1.5; R('#dba777', 41, 13 + h, 5, 5); R('#1c1518', 44, 15 + h, 1, 1); R('#dba777', 41, 8 + h, 2, 4); R('#dba777', 44, 8 + h, 2, 4); R('#dba777', 42, 6 + h, 3, 2); R('#241a1a', 40, 10 + h, 6, 4); R('#241a1a', 40, 13 + h, 1, 3); R('#1b1b24', 18, 26, 2, 3);
+}
+
 // 3 x 5 pixel digits, one row per number, read as bits.
 const DIGITS = [[7, 5, 5, 5, 7], [2, 6, 2, 2, 7], [7, 1, 7, 4, 7], [7, 1, 7, 1, 7], [5, 5, 7, 1, 1], [7, 4, 7, 1, 7], [7, 4, 7, 5, 7], [7, 1, 1, 2, 2], [7, 5, 7, 5, 7], [7, 5, 7, 1, 7]];
 const START = .4, STEP = .42, TRAVEL = 2.6;
