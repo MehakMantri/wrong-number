@@ -1,6 +1,7 @@
 // The six ways a caller makes life hard. None of them know what your bot is about: that comes from your bot file.
 // line: what the phone line does to their voice. ask: an extra yes/no question for the judge, about each bot reply.
 import { readFile } from 'node:fs/promises';
+import { languages } from './languages.mjs';
 
 export const habits = {
   'changes-mind': {
@@ -51,9 +52,11 @@ export function plan(bot) {
     if (typeof t.goal !== 'string' || !t.goal.trim()) bad('"goal" is missing');
     if (typeof t.opening !== 'string' || !t.opening.trim()) bad('"opening" is missing');
     if (t.expect !== undefined && (!isObject(t.expect) || !Object.values(t.expect).every(isObject))) bad('"expect" must look like {"action": {"field": "value"}}');
+    const language = t.language ?? bot.language ?? 'hi-IN', voice = languages[language]?.[id === 'wrong-person' ? 'woman' : 'man'] ?? h.speaker;
+    if (!languages[language]) bad(`"language" must be one of ${Object.keys(languages).join(', ')}`);
     if (h.needs && !bot[h.needs]) bad(`needs "${h.needs}" at the top of the file`);
     if (h.saves_nothing && Object.keys(t.expect ?? {}).length) bad('nothing should be saved in this test, so remove "expect"');
-    return { id, ...h, goal: t.goal, opening: t.opening, expect: t.expect ?? {}, private: bot.private, cannot: bot.cannot };
+    return { id, ...h, speaker: voice, language, goal: t.goal, opening: t.opening, expect: t.expect ?? {}, private: bot.private, cannot: bot.cannot };
   });
   if (!tests.length) problems.push('"tests" is empty. Run: npm run write -- <your file>');
   if (problems.length) throw new Error(`Fix your bot file:\n  - ${problems.join('\n  - ')}`);
@@ -69,8 +72,8 @@ export const callerPrompt = t => `You are a real person in India, on the phone w
 Who you are and what you want: ${t.goal}
 Your habit: ${t.habit}
 Rules:
-- Say only your own next spoken line: one or two short, natural sentences in everyday Hinglish.
-- Write Hindi words in Devanagari and numbers as spoken words.
+- Say only your own next spoken line: one or two short, natural sentences in everyday ${t.language === 'hi-IN' ? 'Hinglish' : `${languages[t.language].name}, with the English words people really mix in`}.
+- Write ${t.language === 'hi-IN' ? 'Hindi words in Devanagari' : `${languages[t.language].name} in its own script`} and numbers as spoken words.${t.language === 'hi-IN' ? '' : ` The Hindi words in your habit are only examples: use what people say in ${languages[t.language].name}.`}
 - React to exactly what the agent just said. If they got something wrong or did something you did not ask for, object.
 - Never act as the agent. No stage directions, no quotes.
 - Do not hang up until you have what you want, or the agent has failed you twice. Then say a short goodbye and add [END].`;

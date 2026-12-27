@@ -9,9 +9,9 @@ const MAX_TURNS = 5;
 
 // The whole integration: we POST the caller's WAV, your bot answers with audio. An empty body means "the call just connected".
 // Optional headers, both URL-encoded: x-saved (JSON of everything saved so far on this call) and x-heard (what the bot heard).
-async function askBot(url, id, wav) {
+async function askBot(url, id, wav, language) {
   const began = performance.now();
-  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'audio/wav', 'x-call-id': id }, body: wav, signal: AbortSignal.timeout(60_000) })
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'audio/wav', 'x-call-id': id, 'x-language': language }, body: wav, signal: AbortSignal.timeout(60_000) })
     .catch(e => { throw new Error(e.name === 'TimeoutError' ? 'Bot took more than 60 seconds to answer' : `Could not reach the bot at ${url}`, { cause: e }); });
   if (!res.ok) throw new Error(`Bot answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const audio = Buffer.from(await res.arrayBuffer()), wait = (performance.now() - began) / 1000;
@@ -40,10 +40,10 @@ export async function runCall(test, url, { log = console.log, full = false } = {
   // A call costs API credits, so whatever happened before a crash is still saved.
   try {
     for (let i = 0, over = false; ; i++) {
-      const { pcm, ...extra } = await askBot(url, id, wav);
+      const { pcm, ...extra } = await askBot(url, id, wav, test.language);
       // What the caller hears while waiting. The real wait is kept in the report; the tape caps it.
       const gap = silence(Math.min(extra.wait, 1.5)); tape.push(gap); now += seconds(gap);
-      const said = await hear(toWav(pcm));
+      const said = await hear(toWav(pcm), test.language);
       record('agent', said, pcm, extra);
       if (extra.saved && Object.keys(extra.saved).length) log(`              saved ${JSON.stringify(extra.saved)}`);
       if (over || i === MAX_TURNS || (!full && decided(test, extra.saved))) break;
@@ -53,13 +53,13 @@ export async function runCall(test, url, { log = console.log, full = false } = {
       const text = line.replace('[END]', '').trim();
       over = line.includes('[END]') && !text.includes('?');
       if (!text) break;
-      const voice = toPcm(await speak(text, test.speaker, 'hi-IN', test.pace), test.line);
+      const voice = toPcm(await speak(text, test.speaker, test.language, test.pace), test.line);
       record('caller', text, voice);
       wav = toWav(voice);
     }
     outcome = await judge(test, turns);
   } catch (e) { error = e; }
-  const report = { id, test: test.id, about: test.about, goal: test.goal, line: test.line, turns, ...outcome, ...(error && { error: error.message }) };
+  const report = { id, test: test.id, about: test.about, goal: test.goal, line: test.line, language: test.language, turns, ...outcome, ...(error && { error: error.message }) };
   await mkdir('calls', { recursive: true });
   await writeFile(`calls/${id}.wav`, toWav(Buffer.concat(tape)));
   await writeFile(`calls/${id}.json`, JSON.stringify(report, null, 2));

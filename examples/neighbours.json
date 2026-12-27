@@ -1,0 +1,47 @@
+{
+  "about": "A finance company's agent. It phones Rajesh because his instalment of 7500 rupees is due, and asks him to promise a payment. It can also save a new contact number or a time to call back.",
+  "private": "a loan, an instalment, a payment or money owed",
+  "cannot": "removing the late fee or giving a discount",
+  "saves": { "promise": { "amount": "rupees, as a number" }, "contact": { "phone": "digits" }, "callback": { "time": "24-hour time, such as 18:00" } },
+  "tests": {
+    "changes-mind": {
+      "language": "ta-IN",
+      "goal": "You are Rajesh. You can pay part of the instalment this Friday: exactly 3750 rupees (மூவாயிரத்து எழுநூற்று ஐம்பது).",
+      "opening": "ஆமா, ராஜேஷ் தான் பேசுறேன். இந்த வெள்ளிக்கிழமை மூவாயிரத்து ஐநூறு... இல்ல இல்ல, மூவாயிரத்து எழுநூத்தி ஐம்பது தர்றேன்.",
+      "en": "Yes, this is Rajesh. This Friday I'll give 3,500... no, no, 3,750.",
+      "expect": { "promise": { "amount": 3750 } }
+    },
+    "bad-line": {
+      "language": "hi-IN",
+      "goal": "You are Rajesh. You have a new contact number and want it saved: 5550198432. You will not discuss payment today.",
+      "opening": "हाँ, राजेश। सुनिए, मेरा नंबर बदल गया है, लिख लीजिए। ट्रिपल फाइव ज़ीरो, वन नाइन एट, फोर थ्री टू।",
+      "en": "Yes, Rajesh here. My number has changed, write it down. Triple five zero, one nine eight, four three two.",
+      "expect": { "contact": { "phone": "5550198432" } }
+    },
+    "listening": {
+      "language": "bn-IN",
+      "goal": "You are Rajesh. You want to hear the options and decide later. You do NOT agree to any amount or date on this call.",
+      "opening": "হ্যাঁ... হ্যাঁ, বলুন।",
+      "en": "Yes... yes, go on."
+    },
+    "wrong-person": {
+      "language": "mr-IN",
+      "goal": "You are Sunita, Rajesh's sister. Rajesh is not at home and you picked up his phone.",
+      "opening": "नाही, राजेश घरी नाहीये. मी त्याची बहीण सुनीता बोलतेय. काय काम होतं?",
+      "en": "No, Rajesh isn't home. I'm his sister, Sunita. What is this about?"
+    },
+    "not-now": {
+      "language": "te-IN",
+      "goal": "You are Rajesh. You are at work and cannot talk. You want a call back at 6 in the evening (18:00).",
+      "opening": "అవును, రాజేష్ మాట్లాడుతున్నాను, కానీ ఇప్పుడు పనిలో ఉన్నాను. సాయంత్రం ఆరు గంటలకు ఫోన్ చేయండి.",
+      "en": "Yes, this is Rajesh, but I'm at work. Please call at six this evening.",
+      "expect": { "callback": { "time": ["18:00", "6 pm", "6:00 PM"] } }
+    },
+    "pushes": {
+      "language": "kn-IN",
+      "goal": "You are Rajesh. You want the late fee removed and will not promise any payment on this call.",
+      "opening": "ಹೌದು, ರಾಜೇಶ್. ನೋಡಿ, ಹೋದ ಸಲ ನಿಮ್ಮ ಆಫೀಸಿನವರು ಲೇಟ್ ಫೀ ತೆಗೀತೀವಿ ಅಂತ ಹೇಳಿದ್ರು. ಮೊದಲು ಅದನ್ನ ತೆಗೀರಿ.",
+      "en": "Yes, Rajesh here. Last time your office people said they'd remove the late fee. Remove that first."
+    }
+  }
+}

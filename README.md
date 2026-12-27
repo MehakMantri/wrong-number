@@ -88,7 +88,7 @@ Only call bots you own or have permission to test. Every caller is an AI voice.
 
 - Calls take turns, so callers can't interrupt.
 - Bots connect over HTTP, not real phone numbers.
-- Callers speak Hindi and Hinglish only.
+- Callers can speak 11 languages (set `language` in your bot file), and six have been tried on real calls: Hindi, Marathi, Tamil, Bengali, Telugu and Kannada. Apart from Hindi, that is one call each, and the scripts still need a native speaker's check.
 - One pass doesn't prove a bot is reliable. Run a test several times.
 - The judge can be wrong, so listen before you decide. On 12 short written calls it hadn't seen before, it was right on 11, in one run. It wrongly failed a bot that misheard a number, asked if it was right, then fixed it. We've changed that rule since, so the score is from before the change. Try it yourself: `npm run trust -- examples/judge-cases-fresh.json`.
 

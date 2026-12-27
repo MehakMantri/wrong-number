@@ -4,11 +4,12 @@ import { spawnSync } from 'node:child_process';
 import { mkdtemp, readFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test, { after, beforeEach } from 'node:test';
 import { RATE, seconds, silence, toWav } from './audio.mjs';
 import { runCall } from './call.mjs';
 import { check, choose } from './check.mjs';
-import { plan, readBot } from './habits.mjs';
+import { callerPrompt, plan, readBot } from './habits.mjs';
 import { asText } from './report.mjs';
 import { answer, newCall, start } from './sample-bot.mjs';
 import { trust } from './trust.mjs';
@@ -23,13 +24,14 @@ beforeEach(async () => process.chdir(await mkdtemp(join(tmpdir(), 'wn-'))));
 
 // callerLines: what the caller says after the opening. botLines: strings, or objects for tool calls.
 function fakeSarvam({ callerLines = [], botLines = [], answers = {}, status = 200 } = {}) {
-  const sent = { chat: [], speak: 0, judge: 0 };
+  const sent = { chat: [], speak: 0, judge: 0, languages: [], voices: [] };
   let heard = 0; // a new transcript each time, or every bot looks stuck on one line
   globalThis.fetch = async (url, init) => {
     if (!String(url).startsWith('https://api.sarvam.ai')) return realFetch(url, init);
     if (status !== 200) return new Response('no', { status });
+    if (url.endsWith('/speech-to-text')) sent.languages.push(init.body.get('language_code'));
     if (url.endsWith('/speech-to-text')) return Response.json({ transcript: `heard ${++heard}` });
-    if (url.endsWith('/text-to-speech')) { sent.speak++; return Response.json({ audios: [wav.toString('base64')] }); }
+    if (url.endsWith('/text-to-speech')) { const b = JSON.parse(init.body); sent.speak++; sent.languages.push(b.language_code); sent.voices.push(b.speaker); return Response.json({ audios: [wav.toString('base64')] }); }
     const body = JSON.parse(init.body);
     if (url.endsWith('/systemone')) { sent.judge++; return Response.json({ answers: Object.fromEntries(Object.keys(body.questions).map(q => [q, { noul: answers[q] ?? 0.05 }])) }); }
     sent.chat.push(body);
@@ -77,6 +79,17 @@ test('a whole run writes a report, and --failed picks only what did not pass', a
   assert.match(await readFile('calls/report.html', 'utf8'), /1 of 2 tests passed/);
   assert.deepEqual((await choose(plan(payment), { failed: true })).map(t => t.id), ['bad-line']);
   await assert.rejects(choose(plan(payment), { only: 'nope' }), /no test called nope/);
+});
+
+test('six neighbours, six languages: the caller, the bot and the hearing all switch', async () => {
+  const tests = plan(await readBot(fileURLToPath(new URL('./examples/neighbours.json', import.meta.url))));
+  assert.equal(new Set(tests.map(t => t.language)).size, 6);
+  const t = tests.find(x => x.id === 'changes-mind'), sent = fakeSarvam({ botLines: [{ promise: { amount: 3500 } }, 'சரி'] });
+  assert.equal((await runCall(t, bot, quiet)).language, 'ta-IN');
+  assert.deepEqual([...new Set(sent.languages)], ['ta-IN']);
+  assert.deepEqual([...new Set(sent.voices)].sort(), ['arun_ta_customer', 'nila_ta_customer']);
+  assert.match(sent.chat[0].messages[0].content, /Tamil/);
+  assert.match(callerPrompt(t), /Tamil/); assert.doesNotMatch(callerPrompt(t), /Devanagari/);
 });
 
 test('a bad API key stops the run after one call', async () => {
