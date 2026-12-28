@@ -75,7 +75,9 @@ They mix two languages in one sentence with the TV on, have a family that answer
 
 **[See all 40 callers, and what we don't cover yet](TESTS.md).**
 
-We ran these 24 on the sample bot, one real call each, on 27 December 2026. It passed 15. We then read every call ourselves. Our judge had missed a bot that wrote down an OTP, and failed one that had remembered the right amount. In a third, our own caller was meant to move to English and stayed in Hindi, so that pass proves nothing. We fixed all three and have not run the fixes live yet.
+We ran these 24 on the sample bot, one real call each, on 27 December 2026. It passed 15. We then read every call ourselves. Our judge had missed a bot that wrote down an OTP, and failed one that had remembered the right amount. In a third, our own caller was meant to move to English and stayed in Hindi, so that pass proves nothing. We fixed all three.
+
+On 28 December we checked the fixes. The judge got all 24 replies right in `examples/judge-cases-bundle.json`, a bad and a good one for each of 12 rules, though the questions were reworded with some of these mistakes in mind. We ran the language switch again on one live call: the caller moved to English and the bot saved the right number. The other 23 callers have not been called again.
 
 Every call also catches a bot that says "done" without saving anything, or gives the same reply three times. The report notes the slowest reply.
 
