@@ -51,7 +51,7 @@ export function rooftops(canvas, theme, state, size) {
     const gap = Math.max(88, W / 3.4); poles = [];
     for (let x = -14, i = 0; x < W + gap; x += gap, i++) poles.push({ x: Math.round(x), y: Math.round(H * .66) + (i % 2 ? -5 : 3) });
     for (const p of poles) { R(look.wire, p.x, p.y - 3, 2, H); R(look.wire, p.x - 5, p.y, 12, 1); R(look.wire, p.x - 5, p.y + 4, 12, 1); }
-    b.fillStyle = look.wire; for (let k = 0; k < 2; k++) for (let x = 0; x < W; x++) b.fillRect(x, wireY(x, k), 1, 1);
+    b.fillStyle = look.wire; for (let k = 0; k < 2; k++) for (let x = 0; x < W; x++) b.fillRect(x, wireY(x, k), 1, dark ? 1 : 2); // thicker by day, when the sky is bright
     last = -1; frame(0);
   }
 
@@ -185,7 +185,7 @@ export function phoneLine(canvas, number, lost, t, css) {
   const wire = x => { const u = x < mid ? (x - x0) / (mid - x0) : (x - mid) / (x1 - mid); return y0 + 4 * u * (1 - u) * 7; };
   R(css('--street'), 0, floor, W, 4);
   R(css('--dim'), mid - 1, y0 - 5, 3, floor - y0 + 5); R(css('--dim'), mid - 5, y0 - 2, 11, 2);
-  for (let x = x0; x < x1 + 4; x++) R(css('--ink'), x, wire(Math.min(x, x1)), 1, 1);
+  for (let x = x0; x < x1 + 4; x++) R(css('--ink'), x, wire(Math.min(x, x1)), 1, 2);
   room(seat, 'bad-line', t && t < START + STEP * 9 ? t : 1); g.drawImage(seat, 0, floor - 52);
   R(css('--wall2'), W - 32, 42, 32, floor - 42); R(css('--wall'), W - 32, 42, 27, floor - 42); R(css('--trim'), W - 34, 40, 34, 3);
   robot(bot, t || 1); g.drawImage(bot, W - 31, 16);

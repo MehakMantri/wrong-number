@@ -319,3 +319,16 @@ test('the building has one window for every call, and each opens its own call', 
   assert.deepEqual(windows, [['error', 'call-0', 'y: crashed'], ['passed', 'call-1', 'Is &#34;busy&#34;: passed']]);
   for (const [, id] of windows) assert.ok(html.includes(`<article id="${id}"`));
 });
+
+test('every failed call on the site says how to fix it, and where it broke if we know', async () => {
+  const read = f => readFile(new URL(`../docs/${f}`, import.meta.url), 'utf8');
+  for (const { id } of JSON.parse(await read('calls/index.json'))) { const { failure } = JSON.parse(await read(`calls/${id}.json`)); if (failure) assert.ok(failure.fix, id); }
+  assert.match(await read('index.html'), /\['Broke at', f\.broke_at\]/);
+});
+
+test('the site only sends the practice bot the scripts it can handle', async () => {
+  const page = await readFile(new URL('../docs/index.html', import.meta.url), 'utf8');
+  assert.ok(page.includes('npm run check -- examples/payment.json --only ${caller}'));
+  assert.ok(!page.includes('npm run check -- examples/${bot}.json --only ${caller}`,'));
+  for (const f of ['delivery', 'clinic', 'insurance', 'shop']) for (const id of Object.keys((await readBot(`examples/${f}.json`)).tests)) assert.ok(pay[id], `${f}: ${id} has no payments version`);
+});
