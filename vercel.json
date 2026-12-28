@@ -2,5 +2,15 @@
   "framework": null,
   "buildCommand": "",
   "installCommand": "",
-  "outputDirectory": "docs"
+  "outputDirectory": "docs",
+  "rewrites": [
+    {
+      "source": "/:page(test|play|judge|report|changes-mind|bad-line|listening|wrong-person|not-now|pushes)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/test/:caller",
+      "destination": "/index.html"
+    }
+  ]
 }

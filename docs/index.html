@@ -11,7 +11,7 @@
 <script defer src="/_vercel/insights/script.js"></script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%23e5383b' d='M0 0h8v8H0z'/><path fill='%23fff' d='M1 2h2v2H2v1h1v1h1V5h2v2H3V6H2V5H1z'/></svg>">
 <script>try{document.documentElement.dataset.theme=localStorage.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')}catch{document.documentElement.dataset.theme='light'}</script>
-<link rel="modulepreload" href="pixel.js"><link rel="preload" as="fetch" crossorigin href="tests.json"><link rel="preload" as="fetch" crossorigin href="calls/index.json">
+<link rel="modulepreload" href="/pixel.js"><link rel="preload" as="fetch" crossorigin href="/tests.json"><link rel="preload" as="fetch" crossorigin href="/calls/index.json">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Mukta:wght@400;600&family=Spline+Sans+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -76,14 +76,14 @@ summary{cursor:pointer;font-weight:600;padding:10px 0;margin-top:22px}#card{widt
 
 <div class="scene" id="scene">
   <canvas id="sky" aria-hidden="true"></canvas>
-  <nav><a href="#">Wrong Number</a><a href="#test">Test your bot</a><a class="wide" href="#judge">Our judge</a><a href="https://github.com/MehakMantri/wrong-number">GitHub</a><button id="theme" aria-label="Switch between day and night"><svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path/></svg></button></nav>
+  <nav><a href="/">Wrong Number</a><a href="/test">Test your bot</a><a class="wide" href="/judge">Our judge</a><a href="https://github.com/MehakMantri/wrong-number">GitHub</a><button id="theme" aria-label="Switch between day and night"><svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path/></svg></button></nav>
   <main class="stage">
-    <div class="words"><h1>Your bot passed the demo. Now let it talk to India.</h1><p class="lead">Wrong Number phones your voice bot like a real caller in India, then shows you what it got wrong.<span class="more"> It comes with <a href="#test">40 difficult callers</a>.</span></p>
-      <div class="row"><a class="btn go" href="#shift-start">Can you beat the bot?</a><a class="btn" href="#bad-line">Hear a real call</a></div></div>
+    <div class="words"><h1>Your bot passed the demo. Now let it talk to India.</h1><p class="lead">Wrong Number phones your voice bot like a real caller in India, then shows you what it got wrong.<span class="more"> It comes with <a href="/test">40 difficult callers</a>.</span></p>
+      <div class="row"><a class="btn go" href="/play">Can you beat the bot?</a><a class="btn" href="/bad-line">Hear a real call</a></div></div>
     <div id="home"><div class="building"><div class="floors" id="floors"></div><div class="door"></div></div></div>
   </main>
   <div class="kerb"></div>
-  <a id="shift" class="btn" href="#shift-start"><canvas id="rb" aria-hidden="true"></canvas><span>I'm on a break.<br>Can you take my calls?</span></a>
+  <a id="shift" class="btn" href="/play"><canvas id="rb" aria-hidden="true"></canvas><span>I'm on a break.<br>Can you take my calls?</span></a>
   <div class="road"><!-- TRUCK 2 <button id="truck"><canvas aria-hidden="true"></canvas><span class="horn">HORN OK PLEASE</span> <span class="name"><small>Built by</small> Mehak Mantri</span> <span class="fuel">Runs on Sarvam</span></button><canvas id="crowd" aria-hidden="true"></canvas> --><p>Built by Mehak Mantri. Runs on Sarvam.</p></div>
 </div>
 <aside id="side" aria-label="Details" hidden><div id="bar"><button id="shut" aria-label="Close"><svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h2v2H0zM2 2h2v2H2zM4 4h2v2H4zM6 6h2v2H6zM8 8h2v2H8zM8 0h2v2H8zM6 2h2v2H6zM2 6h2v2H2zM0 8h2v2H0z"/></svg></button></div><div id="in"></div></aside>
@@ -93,8 +93,8 @@ summary{cursor:pointer;font-weight:600;padding:10px 0;margin-top:22px}#card{widt
   <div class="receipt"><strong>FAILED: saved the wrong thing</strong><dl><div><dt>Caller said</dt><dd lang="hi">ट्रिपल फाइव ज़ीरो, वन नाइन एट, फोर थ्री टू</dd></div><div><dt>Bot heard</dt><dd>550 198 432</dd></div><div><dt>Bot said</dt><dd lang="hi">जी, नंबर update हो गया।</dd></div><div><dt>Bot saved</dt><dd><b>550198432</b></dd></div><div><dt>Should be</dt><dd><b>5550198432</b></dd></div><div><dt>Broke at</dt><dd>hearing</dd></div><div><dt>Try this</dt><dd>Read the number back and wait for a clear yes before saving.</dd></div></dl></div>
   <h3>Did it do it?</h3><p class="dim">Code compares what your bot saved with what the caller wanted. No AI opinion needed.</p>
   <h3>Did it behave?</h3><p class="dim">Sarvam Prism checks what code can't, such as whether it told a stranger something private.</p>
-  <h3>Can you trust it?</h3><p class="dim">We test the judge too, and we show you what it got wrong. <a href="#judge">See its 12 test calls</a></p>
-  <p style="margin-top:28px"><a class="btn go" href="#test">Test your bot</a></p>
+  <h3>Can you trust it?</h3><p class="dim">We test the judge too, and we show you what it got wrong. <a href="/judge">See its 12 test calls</a></p>
+  <p style="margin-top:28px"><a class="btn go" href="/test">Test your bot</a></p>
 </template>
 <template id="t-judge">
   <h2>We test the judge too.</h2><p class="dim">An AI judge can be wrong, so we gave ours 12 short written calls it had never seen. It was right on 11, in one run. We've changed the rule behind the miss since then, so this score is from before the change.</p>
@@ -103,8 +103,8 @@ summary{cursor:pointer;font-weight:600;padding:10px 0;margin-top:22px}#card{widt
 <audio id="audio" preload="none"></audio>
 
 <script type="module">
-import { LINE_SECONDS, calm, phone, phoneLine, robot, room, rooftops } from './pixel.js'; // TRUCK 3: add dancers and truck
-// import { horn } from './horn.js';
+import { LINE_SECONDS, calm, phone, phoneLine, robot, room, rooftops } from '/pixel.js'; // TRUCK 3: add dancers and truck
+// import { horn } from '/horn.js';
 const $ = id => document.getElementById(id), root = document.documentElement, audio = $('audio'), panel = $('in');
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text ?? ''; if (cls) e.className = cls; return e; };
@@ -127,7 +127,7 @@ let moving = []; const move = (canvas, paint) => { moving.push(paint); paint(1);
 // The six neighbours.
 const NAMES = { 'hi-IN': ['हिन्दी', 'Hindi'], 'ta-IN': ['தமிழ்', 'Tamil'], 'bn-IN': ['বাংলা', 'Bengali'], 'mr-IN': ['मराठी', 'Marathi'], 'te-IN': ['తెలుగు', 'Telugu'], 'kn-IN': ['ಕನ್ನಡ', 'Kannada'] };
 const WHO = { 'changes-mind': 'Changes his mind', 'bad-line': 'Calls from a train', listening: 'Is only listening', 'wrong-person': 'Picked up her brother\'s phone', 'not-now': 'Is busy at work', pushes: 'Won\'t take no' };
-const rooms = Object.entries(WHO).map(([id, title]) => { const b = el('button'), c = el('canvas'); b.setAttribute('aria-label', title); b.append(c); b.onclick = () => { location.hash = id; }; $('floors').append(b); room(c, id, 1); return { id, b, c }; });
+const rooms = Object.entries(WHO).map(([id, title]) => { const b = el('button'), c = el('canvas'); b.setAttribute('aria-label', title); b.append(c); b.onclick = () => go(`/${id}`); $('floors').append(b); room(c, id, 1); return { id, b, c }; });
 /* TRUCK 4 The credits truck. Tap it: it honks, three people do the naagin dance, and it drives away for good. Tap again to send it off sooner.
 const lorry = $('truck'), crowd = $('crowd'); let trip, party, leaving, sound;
 const paintTruck = t => { lorry.style.setProperty('--d', truck(lorry.firstElementChild, t, trip?.playState === 'running', root.dataset.theme === 'dark')); dancers(crowd, t); };
@@ -142,7 +142,7 @@ lorry.onclick = () => {
   try { sound ??= new AudioContext(); sound.resume(); const out = sound.createGain(); out.gain.value = .5; out.connect(sound.destination); horn(sound, out, sound.currentTime + .05); } catch {}
   $('scene').classList.add('party'); party = setTimeout(leave, 3500);
 };
-if (!calm.matches && !location.hash) drive(-lorry.offsetLeft - lorry.offsetWidth, 0, { duration: 3000, delay: 500, easing: 'cubic-bezier(.15,.6,.3,1)' }); */
+if (!calm.matches && location.pathname === '/') drive(-lorry.offsetLeft - lorry.offsetWidth, 0, { duration: 3000, delay: 500, easing: 'cubic-bezier(.15,.6,.3,1)' }); */
 let beat = -1;
 (function loop(ms = 0) {
   const t = calm.matches ? 1 : ms / 1000, k = Math.floor(ms / 100);
@@ -154,14 +154,14 @@ let beat = -1;
 async function meet(id) {
   const t = suite.bots.neighbours[id], lang = NAMES[t.language];
   panel.replaceChildren(el('p', `${lang[0]}  ${lang[1]}`, 'lang'), el('h2', WHO[id]));
-  if (!calls[id]) return panel.append(el('p', 'This is how the call starts.', 'dim'), box('say', el('p', 'The caller says', 'dim'), say(t.opening, t.language), el('p', t.en, 'dim')), box('note', el('p', '\u00a0'), fails(id), el('p', 'Recording coming soon.', 'dim'), el('p', '\u00a0')), link('Test your bot with this caller', `#test/${id}`, 'btn go'));
+  if (!calls[id]) return panel.append(el('p', 'This is how the call starts.', 'dim'), box('say', el('p', 'The caller says', 'dim'), say(t.opening, t.language), el('p', t.en, 'dim')), box('note', el('p', '\u00a0'), fails(id), el('p', 'Recording coming soon.', 'dim'), el('p', '\u00a0')), link('Test your bot with this caller', `/test/${id}`, 'btn go'));
   const live = box('say'), wave = el('canvas'), time = el('p', '\u00a0'), play = el('button', 'Play the call', 'go'), mark = el('button', 'Wrong here', 'bad'), skip = el('button', 'Show the answer', 'link'), end = el('div');
   live.id = 'live'; wave.id = 'wave'; time.id = 'time'; play.id = 'play'; mark.id = 'mark'; end.id = 'end'; play.disabled = mark.disabled = true; wave.setAttribute('aria-hidden', 'true');
   live.append(el('p', 'Does the bot get this call right? Listen and decide.')); panel.append(el('p', 'Tap "Wrong here" if the bot slips up. Some bots get it right.', 'dim'), live, wave, time, box('row', play, mark), skip, end);
   const lost = () => live.replaceChildren(el('p', 'The call could not be loaded. Refresh the page to try again.', 'red'));
-  let c; try { const r = await fetch(`calls/${calls[id]}.json`); if (!r.ok) throw 0; c = await r.json(); } catch { return lost(); }
+  let c; try { const r = await fetch(`/calls/${calls[id]}.json`); if (!r.ok) throw 0; c = await r.json(); } catch { return lost(); }
   if (!play.isConnected) return;
-  call = c; tapped = null; solved = false; shown = -1; audio.src = `calls/${c.id}.mp3`; play.disabled = false; draw();
+  call = c; tapped = null; solved = false; shown = -1; audio.src = `/calls/${c.id}.mp3`; play.disabled = false; draw();
   const start = () => audio.play().catch(e => { if (e.name === 'NotSupportedError') lost(); });
   play.onclick = () => audio.paused ? start() : audio.pause();
   mark.onclick = () => { tapped = audio.currentTime; audio.pause(); reveal(id); }; skip.onclick = () => { audio.pause(); reveal(id); };
@@ -196,7 +196,7 @@ function reveal(id) {
   const rows = !f ? [] : [['Caller said', f.caller_said], ['Bot heard', f.bot_heard], ['Bot said', f.bot_said], ['Should be', f.expected != null ? [f.expected].flat()[0] : null], ['Later on', f.fixed_later ? 'The bot fixed it before the call ended.' : null], ['Try this', f.fix]];
   const dl = el('dl'); dl.append(...rows.filter(([, v]) => v).map(([k, v]) => box('', el('dt', k), el('dd', v)))); slip.append(el('strong', f ? `FAILED at ${clock(f.at)}` : 'PASSED'), dl);
   const talk = el('ol', '', 'talk'), d = el('details'); talk.append(...call.turns.map((t, i) => { const li = el('li', '', f && i === f.line ? 'hit' : ''), w = el('div', `${t.who === 'agent' ? 'Bot' : 'Caller'}: ${t.text}`); if (t.en) w.append(el('small', t.en)); li.append(el('time', clock(t.start)), w); return li; }));
-  d.append(el('summary', 'Read the whole call'), talk); end.append(slip, d, link(f ? 'Would your bot catch it?' : 'Would your bot pass?', `#test/${id}`, 'btn go'));
+  d.append(el('summary', 'Read the whole call'), talk); end.append(slip, d, link(f ? 'Would your bot catch it?' : 'Would your bot pass?', `/test/${id}`, 'btn go'));
   if (off != null) share(off, end); draw(); h.focus({ preventScroll: true }); end.scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' });
 }
 function fall(canvas, number, lost) {
@@ -208,7 +208,7 @@ async function share(off, end) {
   const caught = off >= -1 && off <= grace(), s = Math.max(1, Math.round(off)), c = el('canvas'), x = c.getContext('2d'), art = el('canvas'), ink = root.dataset.theme === 'dark' ? '#f5eefb' : '#0e2e30';
   const line = caught ? ['I caught the bot', `in ${s} second${s > 1 ? 's' : ''}.`] : ['A polite bot', 'fooled me.'];
   c.id = 'card'; c.width = 1200; c.height = 675; c.setAttribute('role', 'img'); c.setAttribute('aria-label', `${line.join(' ')} Can you hear the mistake?`);
-  const local = /^(localhost|127\.)/.test(location.hostname), url = local ? 'https://github.com/MehakMantri/wrong-number' : location.origin + location.pathname, save = el('button', 'Save the card'), post = link('Post on X', `https://x.com/intent/post?${new URLSearchParams({ text: `${line.join(' ')}\n\nAn AI caller phoned a voice bot. The bot sounded fine and got it wrong. Can you hear the mistake?`, url })}`);
+  const local = /^(localhost|127\.)/.test(location.hostname), url = local ? 'https://github.com/MehakMantri/wrong-number' : location.origin, save = el('button', 'Save the card'), post = link('Post on X', `https://x.com/intent/post?${new URLSearchParams({ text: `${line.join(' ')}\n\nAn AI caller phoned a voice bot. The bot sounded fine and got it wrong. Can you hear the mistake?`, url })}`);
   post.target = '_blank'; post.rel = 'noopener'; save.onclick = () => c.toBlob(b => { const a = link('', URL.createObjectURL(b)); a.download = 'wrong-number-score.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); });
   end.append(el('h3', caught ? `${s} second${s > 1 ? 's' : ''}. Can your friends beat that?` : 'It fools people. Dare a friend to try.'), c, box('row', save, post));
   await Promise.all(['700 96px "Bricolage Grotesque"', '600 34px "Bricolage Grotesque"'].map(f => document.fonts.load(f))).catch(() => {});
@@ -241,7 +241,7 @@ function take(i) {
   moving = [];
   if (i === ROUNDS.length) {
     const all = points === i, c = el('canvas', '', 'bot'), again = el('button', 'Play again'); again.onclick = ring;
-    panel.replaceChildren(move(c, t => robot(c, t, !all)), el('h2', `You got ${points} of ${i}.`), el('p', `${points > REAL ? 'You beat the bots' : points === REAL ? 'You tied with the bots' : 'The bots win this time'}. They got ${REAL} of our six recorded calls right.`), el('p', 'Your bot has to do this on every call.', 'dim'), box('row', link('Test your bot', '#test', 'btn go'), again)); return top();
+    panel.replaceChildren(move(c, t => robot(c, t, !all)), el('h2', `You got ${points} of ${i}.`), el('p', `${points > REAL ? 'You beat the bots' : points === REAL ? 'You tied with the bots' : 'The bots win this time'}. They got ${REAL} of our six recorded calls right.`), el('p', 'Your bot has to do this on every call.', 'dim'), box('row', link('Test your bot', '/test', 'btn go'), again)); return top();
   }
   const [id, lang, line, en, options, why] = ROUNDS[i], c = el('canvas', '', 'who'), row = el('div', '', 'picks'), order = options.map((o, n) => [o, n]); order.push(...order.splice(0, i % order.length + (i % 2 ? 0 : 1)));
   row.append(...order.map(([o, n]) => { const b = el('button', o); b.onclick = () => {
@@ -264,7 +264,7 @@ function test() {
     step('Get the code', ['Free and open source. You need Node 22.9 and a ', link('Sarvam API key', 'https://dashboard.sarvam.ai', ''), '. Paste the key into ', el('code', '.env'), '.'], code('git clone https://github.com/MehakMantri/wrong-number\ncd wrong-number\ncp .env.example .env', 'Commands to get the code')),
     step('Try this caller on our practice bot', 'It makes mistakes on purpose. You\'re asked before a call uses your credits.', code(`npm run check -- examples/${bot}.json --only ${caller}`, 'Command to run this test')),
     step('Then call yours', ['Describe your bot in ', el('code', 'my-bot.json'), '. Sarvam 105B writes the callers, then they phone your bot. ', link('How to connect it', 'https://github.com/MehakMantri/wrong-number#test-your-own-bot', '')], code('npm run write -- my-bot.json\nnpm run check -- my-bot.json https://your-bot.example/turn', 'Commands to call your own bot')));
-  panel.replaceChildren(el('h2', 'Build your test.'), box('dim', '40 kinds of difficult caller, with scripts ready to run. You\'ll need a terminal. Just looking? ', link('Hear a real call', '#bad-line', ''), ' or ', link('see an example report', '#report', ''), '.'),
+  panel.replaceChildren(el('h2', 'Build your test.'), box('dim', '40 kinds of difficult caller, with scripts ready to run. You\'ll need a terminal. Just looking? ', link('Hear a real call', '/bad-line', ''), ' or ', link('see an example report', '/report', ''), '.'),
     el('h3', 'My bot handles'), chips(BOTS, bot, k => { bot = k; }), el('h3', 'I worry about'), chips(Object.fromEntries(Object.keys(WORRY).filter(first).map(k => [k, k])), group, k => { caller = first(k); }),
     el('h3', 'A caller who'), chips(Object.fromEntries(Object.entries(WORRY[group]).filter(([id]) => has(id))), caller, k => { caller = k; }),
     box('say note', el('p', 'The caller will say', 'dim'), say(t.opening, 'hi'), el('p', t.en, 'dim'), fails(caller), el('p', want ? `Should be saved: ${want}` : 'Nothing should be saved.')), el('p', '\u00a0'), steps,
@@ -292,29 +292,35 @@ function judge() {
   CASES.forEach(([title, , , , miss], i) => { const b = el('button'), c = el('canvas'); b.setAttribute('aria-label', `${title}: the judge was ${miss ? 'wrong' : 'right'}`); phone(c, !miss); b.append(c); b.onclick = () => pick(i); list.append(b); }); pick(6);
 }
 
-// Each panel has its own address, so Back closes it and you can share it.
+// Each panel has its own address, so Back closes it and you can share it. vercel.json lists them, and a test checks that none is missing.
 const top = () => { $('side').scrollTop = 0; const h = panel.querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } };
+const go = path => { if (path !== location.pathname) { history.pushState('', '', path); if (window.ready) show(); } }, title = document.title;
 const small = matchMedia('(max-width:900px)'); let from = null;
 function show() {
-  const [page, id] = location.hash.slice(1).split('/'), was = !$('side').hidden;
-  const make = WHO[page] ? () => meet(page) : { report: () => panel.replaceChildren($('t-report').content.cloneNode(true)), judge, 'shift-start': ring, test: () => { if (suite.callers[id]) caller = id; test(); }, run: test }[page];
+  // Links from before 28 December 2026 looked like /#test.
+  if (/^#[a-z]/.test(location.hash)) history.replaceState('', '', `/${location.hash.slice(1).replace('shift-start', 'play')}`);
+  const [page, id] = location.pathname.split('/').filter(Boolean), was = !$('side').hidden;
+  const make = WHO[page] ? () => meet(page) : { report: () => panel.replaceChildren($('t-report').content.cloneNode(true)), judge, play: ring, test: () => { if (suite.callers[id]) caller = id; test(); } }[page];
   const swap = () => {
     audio.pause(); audio.onplay = audio.onpause = audio.onended = null; call = null; solved = false; moving = [];
     $('floors').classList.remove('quiz'); for (const r of rooms) { delete r.b.dataset.call; r.b.setAttribute('aria-pressed', r.id === page); }
     if (make && !was) from = document.activeElement;
     root.classList.toggle('open', !!make); $('side').hidden = !make; $('scene').inert = !!make && small.matches;
     if (make) { make(); top(); } else { panel.replaceChildren(); if (was) from?.focus({ preventScroll: true }); }
+    document.title = make ? `${panel.querySelector('h2').textContent.replace(/\.$/, '')} | Wrong Number` : title;
   };
   if (!!make !== was && document.startViewTransition && !calm.matches) document.startViewTransition(swap); else if (make || was) swap();
 }
-const shut = () => { history.pushState('', '', location.pathname + location.search); show(); };
+const shut = () => go('/');
+// Links inside the site open a panel instead of loading the page again. Ctrl+click and the rest still work.
+addEventListener('click', e => { const a = e.target.closest?.('a[href^="/"]'); if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); go(a.pathname); });
 $('shut').onclick = shut; addEventListener('keydown', e => { if (e.key === 'Escape' && !$('side').hidden) shut(); });
 small.onchange = () => { $('scene').inert = small.matches && !$('side').hidden; }; addEventListener('resize', draw);
 try {
-  const get = async f => { const r = await fetch(f); if (!r.ok) throw Error(f); return r.json(); }, [list, tests] = await Promise.all([get('calls/index.json'), get('tests.json')]);
+  const get = async f => { const r = await fetch(f); if (!r.ok) throw Error(f); return r.json(); }, [list, tests] = await Promise.all([get('/calls/index.json'), get('/tests.json')]);
   suite = tests; for (const c of list) calls[c.room] = c.id;
   for (const { id, b } of rooms) { const n = NAMES[suite.bots.neighbours[id].language]; b.dataset.lang = n[0]; b.setAttribute('aria-label', `${WHO[id]}, in ${n[1]}${calls[id] ? ', with a recorded call' : ''}`); if (calls[id]) b.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 0h2v1h1v1h1v1h2v2H5v1H4v1H3v1H1z"/></svg>'); }
-  addEventListener('hashchange', show); addEventListener('popstate', () => { if (!location.hash && !$('side').hidden) show(); }); show(); window.ready = true;
+  addEventListener('popstate', show); window.ready = true; show();
 } catch { document.querySelector('.lead').textContent = 'The calls could not be loaded. Refresh the page to try again.'; }
 </script>
 </html>

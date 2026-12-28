@@ -175,6 +175,16 @@ test('the score to beat in the quiz is what the bots really got', async () => {
   assert.equal(+(await read('index.html')).match(/const REAL = (\d)/)[1], calls.filter(c => c.result === 'PASSED').length);
 });
 
+test('every panel on the site has an address that Vercel knows', async () => {
+  const read = f => readFile(new URL(f, import.meta.url), 'utf8'), page = await read('./docs/index.html'), rules = JSON.parse(await read('./vercel.json')).rewrites.map(w => w.source);
+  const known = rules[0].match(/\((.+)\)/)[1].split('|').sort(), names = o => [...o.matchAll(/(?:^|, )'?([a-z-]+)'?(?=:|, )/g)].map(m => m[1]);
+  const used = [...new Set([...page.matchAll(/(?:href="|link\([^)]*?, '|go\([`'])\/([a-z-]+)["'`]/g)].map(m => m[1]))];
+  const callers = names(page.match(/const WHO = \{ (.*?) \};/)[1]).filter(n => n in JSON.parse(JSON.stringify(habits)));
+  assert.equal(callers.length, 6);
+  assert.deepEqual([...new Set([...callers, ...used])].sort(), known);
+  assert.ok(rules.includes('/test/:caller')); assert.ok(!/href="#|location\.hash =/.test(page));
+});
+
 test('digits in any Indian script, and a language we do not know is refused', () => {
   for (const s of ['३७५०', '৩৭৫০', '௩௭௫௦', '౩౭౫౦', '೩೭೫೦', '૩૭૫૦', '൩൭൫൦', '੩੭੫੦', '୩୭୫୦']) assert.ok(same(s, 3750), s);
   assert.throws(() => plan({ about: 'x', language: 'fr-FR', tests: { listening: { goal: 'x', opening: 'y' } } }), /language/);
