@@ -3,6 +3,7 @@
   "buildCommand": "",
   "installCommand": "",
   "outputDirectory": "docs",
+  "trailingSlash": false,
   "rewrites": [
     {
       "source": "/:page(test|play|judge|report|changes-mind|bad-line|listening|wrong-person|not-now|pushes)",
