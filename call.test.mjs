@@ -1,6 +1,7 @@
 // Whole runs, including the real sample bot, with fake Sarvam replies: no key, no credits.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { mkdtemp, readFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -296,4 +297,24 @@ for (const file of ['judge-cases', 'judge-cases-fresh']) test(`testing the teste
   };
   assert.deepEqual(await run(true), { right: 12, total: 12, sent: 12 });
   assert.equal((await run(false)).right, 5);
+});
+
+test('a crashed call keeps its recording and words in the report', async () => {
+  fakeSarvam({ botLines: [] });
+  await check(payment, bot, { ...quiet, only: 'bad-line' });
+  const html = await readFile('calls/report.html', 'utf8');
+  assert.match(html, /<audio[^>]+src="bad-line-\d+\.wav"/); assert.ok(html.includes('1 crashed'));
+});
+
+test('the report is there after every call, and says how many were never made', async () => {
+  fakeSarvam({ botLines: [{ promise: { amount: 3750 } }, 'ok', { contact: { phone: '5550198432' } }, 'ok'] });
+  const seen = [];
+  await check(payment, bot, { only: 'changes-mind,bad-line', log: s => { if (s.startsWith('\nbad-line:')) seen.push(readFileSync('calls/report.html', 'utf8')); } });
+  assert.match(seen[0], /Only 1 of 2 planned calls was made/);
+  assert.doesNotMatch(await readFile('calls/report.html', 'utf8'), /planned calls/);
+});
+
+test('the report says what broke since last time', async () => {
+  for (const amount of [3750, 3500]) { fakeSarvam({ botLines: [{ promise: { amount } }, 'ok'] }); await check(payment, bot, { ...quiet, only: 'changes-mind' }); }
+  assert.match(await readFile('calls/report.html', 'utf8'), /Passed last time, fails now: changes-mind/);
 });

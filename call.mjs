@@ -78,6 +78,6 @@ export async function runCall(test, url, { log = console.log, full = false, engl
   await mkdir('calls', { recursive: true });
   await writeFile(`calls/${id}.wav`, toWav(Buffer.concat(tape)));
   await writeFile(`calls/${id}.json`, JSON.stringify(report, null, 2));
-  if (error) throw error;
+  if (error) throw Object.assign(error, { report }); // the report still gets the recording
   return report;
 }

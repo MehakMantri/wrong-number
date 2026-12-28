@@ -36,8 +36,9 @@ export async function check(bot, url, { log = console.log, full, english, times 
   for (const [test, i] of runs) {
     const attempt = times > 1 ? ` (try ${i} of ${times})` : '';
     log(`\n${test.id}: ${test.about}${attempt}`);
-    const r = await runCall(test, url, { log, full, english }).catch(e => ({ about: test.about, test: test.id, error: e.message, turns: [] }));
+    const r = await runCall(test, url, { log, full, english }).catch(e => ({ about: test.about, test: test.id, error: e.message, turns: [], ...e.report }));
     r.about += attempt; results.push(r); log(`\n${asText(r)}`);
+    await writeFile('calls/report.html', asHtml(bot.about, results, { planned: runs.length })); // after every call, so stopping midway loses nothing
     if (/Sarvam .* 40[123]/.test(r.error ?? '') || /Could not reach the bot/.test(r.error ?? '')) { log('\nStopping here: the next calls would fail the same way.'); break; }
   }
   if (times > 1) for (const t of tests) { const tries = results.filter(r => r.test === t.id); if (tries.length) log(`${t.id.padEnd(16)}passed ${tries.filter(r => r.result === 'PASSED').length} of ${tries.length}`); }
@@ -46,9 +47,9 @@ export async function check(bot, url, { log = console.log, full, english, times 
     const now = {}; // one bad try is enough to need another look
     for (const r of results) if (!now[r.test] || now[r.test] === 'PASSED') now[r.test] = r.error ? 'ERROR' : r.result;
     await writeFile(LAST, JSON.stringify({ ...all, [bot.about]: { ...last, ...now } }));
-    await writeFile('calls/report.html', asHtml(bot.about, results));
     if (junit) await writeFile(junit, asJunit(bot.about, results));
     const { broken, fixed } = changes(last, now);
+    await writeFile('calls/report.html', asHtml(bot.about, results, { planned: runs.length, broken, fixed }));
     if (broken.length) log(`\nPassed last time, fails now: ${broken.join(', ')}`);
     if (fixed.length) log(`\nFailed last time, passes now: ${fixed.join(', ')}`);
   }

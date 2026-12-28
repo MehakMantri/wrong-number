@@ -284,3 +284,28 @@ test('every phone line keeps the length of the call, and the page waveform follo
   for (const line of lines) assert.ok(Math.abs(seconds(toPcm(toWav(tone), line)) - 3) < 0.05, line);
   assert.deepEqual(peaks(Buffer.concat([silence(1), Buffer.alloc(RATE * 2, 0x20)]), 4), [0, 0, 1, 1]);
 });
+
+test('the report puts failures first, shows every save, and admits what it could not check', () => {
+  const good = { ...verdict(pay['changes-mind'], [A('hi', {}), C('x'), A('ok', { promise: { amount: 3750 } })]), id: 'g', about: 'GOOD', turns: [A('hi', {}), C('x'), A('ok', { promise: { amount: 3750 } })] };
+  const turns = [A('hi', {}), C('x'), A('ok', { promise: { amount: 3500 } }, 7.4)], bad = { ...verdict(pay['changes-mind'], turns), id: 'b', about: 'BAD', turns };
+  const html = asHtml('bot', [good, bad]);
+  assert.ok(html.indexOf('BAD') < html.indexOf('GOOD'));
+  assert.ok(html.includes('1 passed') && html.includes('1 failed'));
+  assert.match(html, /Saved so far: promise \(amount: 3500\)/);
+  assert.match(html, /data-at="7.4"[^>]*>Play the moment it went wrong/);
+  assert.equal(html.match(/<details open>/g).length, 1);
+  assert.doesNotMatch(html, /no x-saved header/);
+  assert.match(asHtml('bot', [{ ...good, saw_saved_data: false }]), /no x-saved header/);
+});
+
+test('the report credits Sarvam Translate only for captions it wrote', () => {
+  const page = en => asHtml('bot', [{ result: 'PASSED', about: 'x', id: 'x', saw_saved_data: true, turns: [{ ...A('hi', {}), en }, { ...C('x'), en: 'our own caption' }] }]);
+  assert.match(page('hello'), /Sarvam Translate/); assert.doesNotMatch(page(undefined), /Sarvam Translate/);
+});
+
+test('the building has one window for every call, and each opens its own call', () => {
+  const html = asHtml('bot', [{ result: 'PASSED', about: 'Is "busy"', test: 'not-now', turns: [] }, { error: 'no reply', about: 'y', test: 'pushes', turns: [] }]);
+  const windows = [...html.matchAll(/<a class="(\w+)" href="#(call-\d+)" aria-label="([^"]+)"/g)].map(m => m.slice(1, 4));
+  assert.deepEqual(windows, [['error', 'call-0', 'y: crashed'], ['passed', 'call-1', 'Is &#34;busy&#34;: passed']]);
+  for (const [, id] of windows) assert.ok(html.includes(`<article id="${id}"`));
+});
