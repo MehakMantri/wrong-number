@@ -279,23 +279,24 @@ export const levelOf = h => LEVELS.find(l => h[l]) ?? 'basic';
 
 const isObject = v => v && typeof v === 'object' && !Array.isArray(v);
 
+// A test is named after its caller. To use one caller twice, give the test any name and set "habit" to the caller.
 // Reads a bot file and returns the tests that are ready to run. Every problem is reported at once.
 export function plan(bot) {
   const problems = [];
   if (typeof bot?.about !== 'string' || !bot.about.trim()) problems.push('"about" is missing: say what your bot does');
   const tests = Object.entries(bot?.tests ?? {}).map(([id, t]) => {
-    const h = habits[id], bad = m => problems.push(`${id}: ${m}`);
+    const caller = t.habit ?? id, h = habits[caller], bad = m => problems.push(`${id}: ${m}`);
     if (!h) { bad(`unknown test. Choose from ${Object.keys(habits).join(', ')}`); return null; }
     if (typeof t.goal !== 'string' || !t.goal.trim()) bad('"goal" is missing');
     if (typeof t.opening !== 'string' || !t.opening.trim()) bad('"opening" is missing');
     if (t.expect !== undefined && (!isObject(t.expect) || !Object.values(t.expect).every(isObject))) bad('"expect" must look like {"action": {"field": "value"}}');
-    const language = t.language ?? bot.language ?? 'hi-IN', voice = languages[language]?.[id === 'wrong-person' ? 'woman' : 'man'] ?? h.speaker;
+    const language = t.language ?? bot.language ?? 'hi-IN', voice = languages[language]?.[caller === 'wrong-person' ? 'woman' : 'man'] ?? h.speaker;
     if (!languages[language]) bad(`"language" must be one of ${Object.keys(languages).join(', ')}`);
-    if (t.then !== undefined && (typeof t.then !== 'string' || !t.then.trim())) bad('"then" has to be a line the caller says');
+    if (t.then !== undefined && ![t.then].flat().every(l => typeof l === 'string' && l.trim())) bad('"then" has to be a line the caller says, or a list of them');
     if (h.family && !String(t.opening).includes('|')) bad('"opening" needs a | before the other person speaks');
     if (h.needs && !bot[h.needs]) bad(`needs "${h.needs}" at the top of the file`);
     if (h.saves_nothing && Object.keys(t.expect ?? {}).length) bad('nothing should be saved in this test, so remove "expect"');
-    return { id, ...h, speaker: voice, language, other: languages[language]?.woman ?? 'shreya_hi_conversational', goal: t.goal, opening: t.opening, then: t.then, en: t.en, expect: t.expect ?? {}, private: bot.private, cannot: bot.cannot };
+    return { id, ...h, about: t.about ?? h.about, speaker: voice, language, other: languages[language]?.woman ?? 'shreya_hi_conversational', goal: t.goal, opening: t.opening, then: t.then, en: t.en, expect: t.expect ?? {}, private: bot.private, cannot: bot.cannot };
   });
   if (!tests.length) problems.push('"tests" is empty. Run: npm run write -- <your file>');
   if (problems.length) throw new Error(`Fix your bot file:\n  - ${problems.join('\n  - ')}`);

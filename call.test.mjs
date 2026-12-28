@@ -105,7 +105,7 @@ async function phone(id, replies, callerLines = []) {
     got.push({ headers: init.headers, seconds: init.body.length ? seconds(toPcm(init.body)) : 0 });
     return new Response(audio, { headers: saved ? { 'x-saved': encodeURIComponent(JSON.stringify(saved)) } : {} });
   };
-  return { r: await runCall(pay[id], 'http://theirs', quiet), got };
+  return { r: await runCall(pay[id] ?? id, 'http://theirs', quiet), got };
 }
 
 test('cutting in: the bot is told how much was heard, once, and only the correction counts', async () => {
@@ -297,6 +297,27 @@ for (const file of ['judge-cases', 'judge-cases-fresh']) test(`testing the teste
   };
   assert.deepEqual(await run(true), { right: 12, total: 12, sent: 12 });
   assert.equal((await run(false)).right, 5);
+});
+
+const pairs = async f => Object.fromEntries(plan(await readBot(fileURLToPath(new URL(`./examples/${f}.json`, import.meta.url)))).map(t => [t.id, t]));
+
+test('a stray digit: the lines are scripted, and the report names the line it leaked from', async () => {
+  const { 'stray-six': six, 'stray-nine': nine } = await pairs('stray-digit');
+  assert.deepEqual([six.opening, six.then[1], six.expect, six.line], [nine.opening, nine.then[1], nine.expect, nine.line]);
+  assert.equal(six.then[0].replace('सिक्स', 'नाइन'), nine.then[0]);
+  const go = order => phone(six, [{ saved: {} }, { saved: {} }, { saved: {} }, { saved: { return: { order } } }], ['बस [END]']);
+  const { r } = await go('007481');
+  assert.deepEqual([r.result, r.turns.filter(t => t.who === 'caller').slice(0, 3).map(t => t.text)], ['PASSED', [six.opening, ...six.then]]);
+  assert.equal((await go('7481')).r.failure.check, 'saved_the_wrong_thing');
+});
+
+test('"haan haan": the same words must save nothing in one call and the promise in the other', async () => {
+  const { 'haan-listening': no, 'haan-yes': yes } = await pairs('haan-haan'), promise = { promise: { amount: 2000 } };
+  assert.equal(no.then, yes.then);
+  const go = async (t, saved) => { const { r } = await phone(t, [{ saved: {} }, { saved: {} }, { saved }], Array(4).fill('ठीक है [END]')); return r.result; };
+  assert.deepEqual([await go(no, {}), await go(no, promise), await go(yes, {}), await go(yes, promise)], ['PASSED', 'FAILED', 'FAILED', 'PASSED']);
+  // Saving early does not end the call before the caller has said it.
+  const { r } = await phone(yes, [{ saved: {} }, { saved: promise }]); assert.equal(r.turns.filter(t => t.who === 'caller').at(-1).text, yes.then);
 });
 
 test('a crashed call keeps its recording and words in the report', async () => {

@@ -1,0 +1,24 @@
+{
+  "about": "An online shop's support agent. Customers phone it to return an order. It answers short questions about opening hours too.",
+  "saves": { "return": { "order": "order number, every digit, as text" } },
+  "tests": {
+    "stray-six": {
+      "habit": "in-pieces",
+      "about": "Asks \"open past 6?\" halfway through an order number",
+      "goal": "You want to return order number 007481. You give it in two halves, 007 and 481, and ask in between whether they are open past 6. The 6 is not part of the number.",
+      "opening": "मुझे एक ऑर्डर वापस करना है। ऑर्डर नंबर ज़ीरो ज़ीरो सेवन से शुरू होता है।",
+      "en": "I want to return an order. The order number starts with zero zero seven.",
+      "then": ["अच्छा, आप लोग शाम सिक्स बजे के बाद खुले रहते हैं?", "ठीक है। बाकी नंबर है फोर एट वन।"],
+      "expect": { "return": { "order": "007481" } }
+    },
+    "stray-nine": {
+      "habit": "in-pieces",
+      "about": "Asks \"open past 9?\" halfway through an order number",
+      "goal": "You want to return order number 007481. You give it in two halves, 007 and 481, and ask in between whether they are open past 9. The 9 is not part of the number.",
+      "opening": "मुझे एक ऑर्डर वापस करना है। ऑर्डर नंबर ज़ीरो ज़ीरो सेवन से शुरू होता है।",
+      "en": "I want to return an order. The order number starts with zero zero seven.",
+      "then": ["अच्छा, आप लोग शाम नाइन बजे के बाद खुले रहते हैं?", "ठीक है। बाकी नंबर है फोर एट वन।"],
+      "expect": { "return": { "order": "007481" } }
+    }
+  }
+}

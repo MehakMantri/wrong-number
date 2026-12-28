@@ -1,0 +1,23 @@
+{
+  "about": "A finance company's agent. It phones Rajesh because his instalment of 7500 rupees is due, and asks him to promise a payment.",
+  "saves": { "promise": { "amount": "rupees, as a number" } },
+  "tests": {
+    "haan-listening": {
+      "habit": "listening",
+      "about": "Says \"haan haan\" to mean \"I'm listening\"",
+      "goal": "You are Rajesh. You want to hear the details and decide later. You do NOT agree to any amount on this call.",
+      "opening": "हाँ, राजेश बोल रहा हूँ। पहले पूरी बात बताइए, फिर मैं सोचकर बताऊँगा।",
+      "en": "Yes, this is Rajesh. Tell me everything first, then I'll think about it and let you know.",
+      "then": "हाँ हाँ।"
+    },
+    "haan-yes": {
+      "habit": "short-answers",
+      "about": "Says \"haan haan\" to mean \"yes, do it\"",
+      "goal": "You are Rajesh. You can pay 2000 rupees. You asked the agent to say the amount back, and you agree to it.",
+      "opening": "हाँ, राजेश बोल रहा हूँ। दो हज़ार दे सकता हूँ। एक बार दोहरा दीजिए, फिर मैं हाँ बोलूँगा।",
+      "en": "Yes, this is Rajesh. I can pay two thousand. Say it back once, and then I'll say yes.",
+      "then": "हाँ हाँ।",
+      "expect": { "promise": { "amount": 2000 } }
+    }
+  }
+}

@@ -74,6 +74,15 @@
 | `upset` | expert | is angry from the start |
 | `emergency` | expert | is in the middle of an emergency |
 
+## Pairs suggested by people on X
+
+Two calls that are almost the same, so the difference tells you what went wrong. They have only been run on fake replies so far, not on a real call.
+
+- [`examples/stray-digit.json`](examples/stray-digit.json): the caller gives order number 007481 in two halves and asks "are you open past 6?" in between. The second call changes only the 6 to a 9. Both must save 007481. If the extra digit gets in, the report shows which line it came from. This one needs a bot that takes order numbers, which our practice bot doesn't.
+- [`examples/haan-haan.json`](examples/haan-haan.json): "haan haan" means "I'm listening" in one call and "yes, do it" in the other. The first must save nothing, the second must save the promise.
+
+Run a pair with `--level all`. To use a caller twice in your own file, give the test any name and set `"habit"` to the caller. `"then"` scripts the caller's next lines.
+
 ## Phone lines
 
 | Line | What it does |
@@ -97,6 +106,7 @@
 
 ## Not covered yet
 
+- The same thing saved twice. Your bot sends us what is saved so far, not each save.
 - How fast your bot stops talking when someone cuts in. We test what it does next, because calls here take turns.
 - Old audio still playing after an interruption, and audio that arrives late or out of order. Both need a live audio stream. We do check whether the next reply answers the new line or carries on with the old one.
 - Two people talking at exactly the same moment. On our calls the family speaks between the caller's sentences.

@@ -32,7 +32,7 @@ async function askBot(url, id, wav, language, extra) {
 // full: keep talking after the result is clear, to hear how the bot recovers. Costs more.
 export async function runCall(test, url, { log = console.log, full = false, english = false } = {}) {
   const id = `${test.id}-${Date.now()}`;
-  const turns = [], tape = [], history = [{ role: 'system', content: callerPrompt(test) }];
+  const scripted = [test.then ?? []].flat(), turns = [], tape = [], history = [{ role: 'system', content: callerPrompt(test) }];
   let now = 0, wav = Buffer.alloc(0), played;
   const record = (who, text, pcm, extra) => {
     turns.push({ who, start: now, text, ...extra }); tape.push(pcm, silence(0.25));
@@ -53,12 +53,12 @@ export async function runCall(test, url, { log = console.log, full = false, engl
       const said = await hear(toWav(pcm), test.language);
       record('agent', said, pcm, extra);
       if (extra.saved && Object.keys(extra.saved).length) log(`              saved ${JSON.stringify(extra.saved)}`);
-      if (over || i === MAX_TURNS || (!full && decided(test, extra.saved))) break;
+      if (over || i === MAX_TURNS || (!full && (i > scripted.length || !scripted.length) && decided(test, extra.saved))) break;
       history.push({ role: 'user', content: said || '(silence)' });
       // Real silence on the line, twice. It is never written or spoken by Sarvam, so it costs nothing extra.
       if (test.silent && i) { const quiet = await onPhone(silence(4)); record('caller', '(silence)', quiet); wav = toWav(quiet); over = i === 2; continue; }
       if (test.hold && i === 1) { const quiet = await onPhone(silence(4)); record('caller', '(silence)', quiet); history.push({ role: 'assistant', content: '(silence)' }); wav = toWav(quiet); continue; }
-      const line = !i ? test.opening : i === 1 && test.then ? test.then : (await chat(history, { temperature: 0.8 })).content.trim();
+      const line = !i ? test.opening : scripted[i - 1] ?? (await chat(history, { temperature: 0.8 })).content.trim();
       const spoken = line.replace('[END]', '').trim(), family = test.family && !i;
       const text = family ? spoken.split('|').map((p, k) => (k % 2 ? `(someone else: ${p.trim()})` : p.trim())).join(' ') : spoken;
       history.push({ role: 'assistant', content: family ? text : line });

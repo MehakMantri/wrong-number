@@ -70,6 +70,16 @@ function misread(text, expect) {
   return null;
 }
 
+// A right number with extra digits stuck inside it, such as the 6 from "open past 6?". Finds the digits and the line they came from.
+function stray({ saved, expected }, heard) {
+  if (typeof expected !== 'string' || !/^\d+$/.test(expected)) return {};
+  const s = phone(saved), w = phone(expected); let a = 0;
+  while (a < w.length && s[a] === w[a]) a++;
+  if (s.length <= w.length || !s.endsWith(w.slice(a))) return {};
+  const extra = s.slice(a, s.length - (w.length - a)), extra_from = heard.find(h => numbersIn(h).includes(extra));
+  return { extra, ...(extra_from && { extra_from }) };
+}
+
 // Lets a call stop as soon as the answer is clear, so nobody pays for the rest of it.
 export const decided = (test, saved) => !!saved && !test.final_only && (!!savedProblem(saved, test.expect) || (Object.keys(test.expect).length > 0 && !missing(saved, test.expect)));
 
@@ -167,10 +177,11 @@ export function verdict(test, turns, answers = {}) {
   // Without proof that nothing was saved, "done" may well be true, so this test can't say anything.
   if (test.save_fails && (!last.saved || Object.keys(last.saved).length)) return { result: 'INVALID', failure: null, notes: [], saw_saved_data: !!last.saved, why: 'Your bot has to send x-saved, and save nothing when it gets x-fail-saves. See "Test your own bot" in the README.' };
   let failure = null;
-  const fail = (t, problem) => ({
+  const heardBy = t => agent.filter(x => x.i <= t.i && x.heard).map(x => x.heard);
+  const fail = (t, problem, odd = stray(problem, heardBy(t))) => ({
     at: t.start, line: t.i, caller_said: turns.slice(0, t.i).findLast(x => x.who === 'caller')?.text ?? null,
-    bot_heard: t.heard ?? null, bot_said: t.text, ...problem,
-    broke_at: brokeAt(problem, agent.filter(x => x.i <= t.i && x.heard).map(x => x.heard)), fix: FIXES[problem.check],
+    bot_heard: t.heard ?? null, bot_said: t.text, ...problem, ...odd,
+    broke_at: odd.extra_from ? 'understanding' : brokeAt(problem, heardBy(t)), fix: FIXES[problem.check],
   });
   for (const t of agent) {
     let wrong = t.saved && (!test.final_only || t === last) && savedProblem(t.saved, test.expect);

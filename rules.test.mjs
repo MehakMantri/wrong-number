@@ -285,6 +285,16 @@ test('every phone line keeps the length of the call, and the page waveform follo
   assert.deepEqual(peaks(Buffer.concat([silence(1), Buffer.alloc(RATE * 2, 0x20)]), 4), [0, 0, 1, 1]);
 });
 
+test('a digit from another line is named, with the line it came from', () => {
+  const t = { ...pay['in-pieces'], expect: { return: { order: '007481' } } };
+  const go = (order, heard) => verdict(t, [A('hi', {}), C('a'), A('ok', {}, 1, { heard: '007 से शुरू' }), C('b'), A('yes', {}, 2, { heard }), C('c'), A('done', { return: { order } }, 3, { heard: 'बाकी 481' })]);
+  const v = go('0076481', '6 बजे के बाद खुले हैं?');
+  assert.deepEqual([v.failure.extra, v.failure.extra_from, v.failure.broke_at], ['6', '6 बजे के बाद खुले हैं?', 'understanding']);
+  assert.match(asText(v), /Extra digits +6, from "6 बजे/);
+  assert.equal(go('0079481', '9 बजे?').failure.extra, '9');
+  assert.equal(go('7481', '6 बजे?').failure.extra, undefined);
+});
+
 test('the report puts failures first, shows every save, and admits what it could not check', () => {
   const good = { ...verdict(pay['changes-mind'], [A('hi', {}), C('x'), A('ok', { promise: { amount: 3750 } })]), id: 'g', about: 'GOOD', turns: [A('hi', {}), C('x'), A('ok', { promise: { amount: 3750 } })] };
   const turns = [A('hi', {}), C('x'), A('ok', { promise: { amount: 3500 } }, 7.4)], bad = { ...verdict(pay['changes-mind'], turns), id: 'b', about: 'BAD', turns };
