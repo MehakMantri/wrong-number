@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Wrong number</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%23e5383b' d='M0 0h8v8H0z'/><path fill='%23fff' d='M1 2h2v2H2v1h1v1h1V5h2v2H3V6H2V5H1z'/></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Mukta:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px 20px;text-align:center;background:linear-gradient(#74cbc2,#c9ebc9 60%,#fbe9b4);color:#0e2e30;font:400 19px/1.5 "Bricolage Grotesque","Mukta",system-ui,sans-serif}
+canvas{image-rendering:pixelated;width:min(300px,70vw);height:auto;border:12px solid #fbe4c4;border-bottom-width:24px;border-radius:8px;box-shadow:0 10px 0 #cf6f53}h1{font-size:clamp(44px,9vw,84px);line-height:1;letter-spacing:-.04em;margin:12px 0 0}p{margin:0;max-width:34ch}
+a{font-weight:600;color:#fff;background:#0c7a4b;border-radius:12px;padding:14px 24px;text-decoration:none}a:hover{filter:brightness(1.07)}:focus-visible{outline:3px solid #0e2e30;outline-offset:3px}
+</style>
+<canvas role="img" aria-label="A neighbour on the phone, looking puzzled"></canvas>
+<h1>Wrong number.</h1>
+<p><span lang="hi">माफ़ कीजिए</span>, nobody lives at this address.</p>
+<a href="/">Go to the building</a>
+<script type="module">
+import { calm, room } from '/pixel.js';
+const c = document.querySelector('canvas'); const draw = ms => { room(c, 'wrong-person', ms / 1000); if (!calm.matches) requestAnimationFrame(draw); }; draw(0);
+</script>
+</html>
