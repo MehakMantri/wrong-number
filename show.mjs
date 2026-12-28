@@ -1,9 +1,10 @@
-// Usage: npm run show -- <call id>   Puts one finished call from calls/ on the web page in docs/.
+// Usage: npm run show -- <call id>   Puts one finished call from calls/ on the web page in docs/. Read its English captions first: they are machine translations.
 //        npm run show -- tests       Rewrites the list of tests on the page from habits.mjs and examples/.
 import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { RATE, toPcm } from './audio.mjs';
 import { habits, readBot } from './habits.mjs';
+import { caption } from './sarvam.mjs';
 
 const BARS = 160;
 
@@ -22,6 +23,7 @@ export async function show(id) {
   if (!/^[\w-]+$/.test(id ?? '')) throw new Error('Usage: npm run show -- <call id>, for example shopkeeper-1798205889036');
   const report = JSON.parse(await readFile(`calls/${id}.json`, 'utf8'));
   if (report.error || !['PASSED', 'FAILED'].includes(report.result)) throw new Error(`Call ${id} has no clear result, so it can't be shown.`);
+  await caption(report.turns, report.language);
   await mkdir('docs/calls', { recursive: true });
   const pcm = toPcm(await readFile(`calls/${id}.wav`));
   const mp3 = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', `calls/${id}.wav`, '-b:a', '64k', `docs/calls/${id}.mp3`]);

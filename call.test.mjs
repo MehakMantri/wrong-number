@@ -23,8 +23,8 @@ after(() => { server.close(); server.closeAllConnections(); });
 beforeEach(async () => process.chdir(await mkdtemp(join(tmpdir(), 'wn-'))));
 
 // callerLines: what the caller says after the opening. botLines: strings, or objects for tool calls.
-function fakeSarvam({ callerLines = [], botLines = [], answers = {}, status = 200 } = {}) {
-  const sent = { chat: [], speak: 0, judge: 0, languages: [], voices: [] };
+function fakeSarvam({ callerLines = [], botLines = [], answers = {}, status = 200, translate = 200 } = {}) {
+  const sent = { chat: [], speak: 0, judge: 0, translated: [], languages: [], voices: [] };
   let heard = 0; // a new transcript each time, or every bot looks stuck on one line
   globalThis.fetch = async (url, init) => {
     if (!String(url).startsWith('https://api.sarvam.ai')) return realFetch(url, init);
@@ -33,6 +33,7 @@ function fakeSarvam({ callerLines = [], botLines = [], answers = {}, status = 20
     if (url.endsWith('/speech-to-text')) return Response.json({ transcript: `heard ${++heard}` });
     if (url.endsWith('/text-to-speech')) { const b = JSON.parse(init.body); sent.speak++; sent.languages.push(b.language_code); sent.voices.push(b.speaker); return Response.json({ audios: [wav.toString('base64')] }); }
     const body = JSON.parse(init.body);
+    if (url.endsWith('/translate')) { sent.translated.push(body.source_language_code); return translate === 200 ? Response.json({ translated_text: 'in English' }) : new Response('no', { status: translate }); }
     if (url.endsWith('/systemone')) { sent.judge++; return Response.json({ answers: Object.fromEntries(Object.keys(body.questions).map(q => [q, { noul: answers[q] ?? 0.05 }])) }); }
     sent.chat.push(body);
     const next = (body.messages[0].content.startsWith('You are a real person') ? callerLines : botLines).shift();
@@ -105,6 +106,13 @@ test('six neighbours, six languages: the caller, the bot and the hearing all swi
   assert.deepEqual([...new Set(sent.voices)].sort(), ['arun_ta_customer', 'nila_ta_customer']);
   assert.match(sent.chat[0].messages[0].content, /Tamil/);
   assert.match(callerPrompt(t), /Tamil/); assert.doesNotMatch(callerPrompt(t), /Devanagari/);
+});
+
+test('--english captions every line, and a failed translation never loses the call', async () => {
+  const go = async translate => { const sent = fakeSarvam({ botLines: [{ promise: { amount: 3750 } }, 'हो गया'], translate }), r = await runCall(pay['changes-mind'], bot, { ...quiet, english: true }); return [r.result, r.turns.map(t => t.en), sent.translated.length]; };
+  assert.deepEqual(await go(200), ['PASSED', ['in English', pay['changes-mind'].en, 'in English'], 2]);
+  assert.deepEqual(await go(500), ['PASSED', [undefined, pay['changes-mind'].en, undefined], 1]);
+  const sent = fakeSarvam({ botLines: [{ promise: { amount: 3750 } }, 'हो गया'] }); await runCall(pay['changes-mind'], bot, quiet); assert.equal(sent.translated.length, 0);
 });
 
 test('a caller who goes silent really sends silence, and nobody pays for his lines', async () => {

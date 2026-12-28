@@ -13,7 +13,7 @@
     "write": "node --env-file-if-exists=.env write.mjs",
     "bot": "node --env-file=.env sample-bot.mjs",
     "trust": "node --env-file-if-exists=.env trust.mjs",
-    "show": "node show.mjs",
+    "show": "node --env-file-if-exists=.env show.mjs",
     "test": "node --test"
   }
 }

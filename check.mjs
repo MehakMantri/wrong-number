@@ -1,4 +1,4 @@
-// Usage: npm run check -- <bot file> [bot url] [--level basic|advanced|all] [--only a,b] [--failed] [--times 3] [--full] [--list] [--yes]
+// Usage: npm run check -- <bot file> [bot url] [--level basic|advanced|all] [--only a,b] [--failed] [--times 3] [--full] [--english] [--list] [--yes]
 import { readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { createInterface } from 'node:readline/promises';
@@ -23,12 +23,12 @@ export async function choose(tests, { only, failed, level = 'basic' }) {
   return tests.filter(t => last[t.id] && last[t.id] !== 'PASSED');
 }
 
-export async function check(bot, url, { log = console.log, full, times = 1, ...pick } = {}) {
+export async function check(bot, url, { log = console.log, full, english, times = 1, ...pick } = {}) {
   const tests = await choose(plan(bot), pick), results = [], runs = tests.flatMap(t => Array.from({ length: times }, (_, i) => [t, i + 1]));
   for (const [test, i] of runs) {
     const attempt = times > 1 ? ` (try ${i} of ${times})` : '';
     log(`\n${test.id}: ${test.about}${attempt}`);
-    const r = await runCall(test, url, { log, full }).catch(e => ({ about: test.about, test: test.id, error: e.message, turns: [] }));
+    const r = await runCall(test, url, { log, full, english }).catch(e => ({ about: test.about, test: test.id, error: e.message, turns: [] }));
     r.about += attempt; results.push(r); log(`\n${asText(r)}`);
     if (/Sarvam .* 40[123]/.test(r.error ?? '') || /Could not reach the bot/.test(r.error ?? '')) { log('\nStopping here: the next calls would fail the same way.'); break; }
   }
@@ -44,7 +44,7 @@ export async function check(bot, url, { log = console.log, full, times = 1, ...p
 }
 
 async function main() {
-  const { values, positionals: [file, url] } = parseArgs({ allowPositionals: true, options: { only: { type: 'string' }, failed: { type: 'boolean' }, full: { type: 'boolean' }, list: { type: 'boolean' }, level: { type: 'string' }, times: { type: 'string' }, yes: { type: 'boolean' } } });
+  const { values, positionals: [file, url] } = parseArgs({ allowPositionals: true, options: { only: { type: 'string' }, failed: { type: 'boolean' }, full: { type: 'boolean' }, english: { type: 'boolean' }, list: { type: 'boolean' }, level: { type: 'string' }, times: { type: 'string' }, yes: { type: 'boolean' } } });
   if (!file) throw new Error('Usage: npm run check -- <bot file> [bot url]\nTry:   npm run check -- examples/payment.json --only changes-mind');
   const times = Number(values.times ?? 1);
   if (!Number.isInteger(times) || times < 1 || times > 10) throw new Error('--times must be a whole number from 1 to 10');

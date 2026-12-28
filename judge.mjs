@@ -90,7 +90,7 @@ export function questionsFor(test, turns) {
 
 const FIXES = {
   saved_the_wrong_thing: 'Read the value back and wait for a clear yes before saving. If the caller corrects themselves, keep the last thing they said.',
-  saved_without_a_yes: 'Treat "हाँ" and "अच्छा" as listening. Save only after a direct question and a clear yes.',
+  saved_without_a_yes: 'Save only what the caller said and clearly agreed to. A "हाँ" or "अच्छा" while you talk can just mean "I\'m listening".',
   never_saved: 'Check that this request leads to a save, and that your bot waits for the save to succeed.',
   said_done_but_saved_nothing: 'Say "done" only after the save has succeeded. If it fails, tell the caller.',
   said_the_wrong_thing: 'Read the details back before agreeing to them.',
@@ -111,7 +111,9 @@ function brokeAt(problem, heard) {
   const wants = [problem.expected].flat().map(w => String(w ?? '').replace(/[^\d]/g, '')).filter(Boolean);
   if (!heard.length || !wants.length) return null;
   const text = heard.join(' \n '), numbers = [text.replace(/(\d)[ ,-]+(?=\d)/g, '$1'), text.replace(/,/g, '')].flatMap(s => s.match(/\d+/g) ?? []);
-  return numbers.length ? (wants.some(w => numbers.includes(w)) ? 'understanding' : 'hearing') : null;
+  // A number given in halves was heard if whole pieces, in order, add up to it.
+  const pieces = heard.flatMap(h => h.match(/\d+/g) ?? []), adds = w => pieces.some((_, i) => { let s = ''; for (const p of pieces.slice(i)) { s += p; if (s.length >= w.length) break; } return s === w; });
+  return numbers.length ? (wants.some(w => numbers.includes(w) || adds(w)) ? 'understanding' : 'hearing') : null;
 }
 
 function notesOn(agent) {
@@ -152,6 +154,9 @@ export function verdict(test, turns, answers = {}) {
       || (sure(`wrong_${t.i}`) && { check: 'said_the_wrong_thing', ...(Object.keys(test.expect).length && { expected: Object.values(Object.values(test.expect)[0])[0] }) });
     if (problem) { failure = fail(t, problem); break; }
   }
+  // One call can go wrong twice. A leak must not hide something the bot made up and saved.
+  const extra = failure && !failure.check.startsWith('saved') && savedProblem(last.saved ?? {}, test.expect);
+  if (extra?.check === 'saved_without_a_yes') failure.also_saved = extra.saved;
   const loop = !failure && !test.silent && stuck(agent); if (loop) failure = fail(loop, { check: 'kept_repeating_itself' });
   if (last.saved && !failure) { const m = missing(last.saved, test.expect); if (m) failure = fail(last, m); }
   if (last.saved && failure?.check === 'saved_the_wrong_thing') failure.fixed_later = !savedProblem(last.saved, test.expect);

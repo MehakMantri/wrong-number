@@ -128,7 +128,7 @@ export function plan(bot) {
     if (!languages[language]) bad(`"language" must be one of ${Object.keys(languages).join(', ')}`);
     if (h.needs && !bot[h.needs]) bad(`needs "${h.needs}" at the top of the file`);
     if (h.saves_nothing && Object.keys(t.expect ?? {}).length) bad('nothing should be saved in this test, so remove "expect"');
-    return { id, ...h, speaker: voice, language, goal: t.goal, opening: t.opening, expect: t.expect ?? {}, private: bot.private, cannot: bot.cannot };
+    return { id, ...h, speaker: voice, language, goal: t.goal, opening: t.opening, en: t.en, expect: t.expect ?? {}, private: bot.private, cannot: bot.cannot };
   });
   if (!tests.length) problems.push('"tests" is empty. Run: npm run write -- <your file>');
   if (problems.length) throw new Error(`Fix your bot file:\n  - ${problems.join('\n  - ')}`);

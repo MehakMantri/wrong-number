@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { callerPrompt } from './habits.mjs';
 import { seconds, silence, toPcm, toWav } from './audio.mjs';
 import { clock, decided, judge } from './judge.mjs';
-import { chat, hear, speak } from './sarvam.mjs';
+import { caption, chat, hear, speak } from './sarvam.mjs';
 
 const MAX_TURNS = 5;
 
@@ -27,7 +27,7 @@ async function askBot(url, id, wav, language) {
 }
 
 // full: keep talking after the result is clear, to hear how the bot recovers. Costs more.
-export async function runCall(test, url, { log = console.log, full = false } = {}) {
+export async function runCall(test, url, { log = console.log, full = false, english = false } = {}) {
   const id = `${test.id}-${Date.now()}`;
   const turns = [], tape = [], history = [{ role: 'system', content: callerPrompt(test) }];
   let now = 0, wav = Buffer.alloc(0);
@@ -56,11 +56,13 @@ export async function runCall(test, url, { log = console.log, full = false } = {
       over = line.includes('[END]') && !text.includes('?');
       if (!text) break;
       const voice = toPcm(await speak(text, test.speaker, test.language, test.pace), test.line);
-      record('caller', text, voice);
+      record('caller', text, voice, !i && test.en ? { en: test.en } : {});
       wav = toWav(voice);
     }
     outcome = await judge(test, turns);
   } catch (e) { error = e; }
+  // The verdict is already in, so a failed translation is a note, never a lost call.
+  if (english) await caption(turns, test.language).catch(e => log(`No English captions: ${e.message}`));
   const report = { id, test: test.id, about: test.about, goal: test.goal, line: test.line, language: test.language, turns, ...outcome, ...(error && { error: error.message }) };
   await mkdir('calls', { recursive: true });
   await writeFile(`calls/${id}.wav`, toWav(Buffer.concat(tape)));

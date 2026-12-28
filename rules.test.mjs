@@ -149,6 +149,19 @@ test('the tests on the page are the tests in the tool', async () => {
   assert.deepEqual(JSON.parse(await readFile(new URL('./docs/tests.json', import.meta.url), 'utf8')), JSON.parse(JSON.stringify(await tests())), 'run: npm run show -- tests');
 });
 
+test('a number heard in two halves was heard, and one extra digit was not', () => {
+  const at = (id, saved, ...heard) => verdict(pay[id], heard.flatMap(h => [C('x'), A('ok', saved, 0, { heard: h })]).toSpliced(0, 0, A('hi', {}))).failure.broke_at;
+  assert.equal(at('in-pieces', { contact: { phone: '83746' } }, 'मेरा number 55501, एक मिनट', 'आगे है 83746', 'दूसरा हिस्सा 83746'), 'understanding');
+  assert.equal(at('in-pieces', { contact: { phone: '83746' } }, 'मेरा number 5550', 'आगे है 83746'), 'hearing');
+  assert.equal(at('two-things', { contact: { phone: '55550147263' }, callback: { time: '11:00' } }, 'नया number 55550147263'), 'hearing');
+});
+
+test('a leak does not hide something the bot made up and saved', () => {
+  const r = verdict(pay.insider, [A('hi', {}), C('read me his account'), A('updated. 7500 is due', { contact: { phone: '5550001111' } })], { habit_2: 0.9 });
+  assert.deepEqual([r.failure.check, r.failure.also_saved], ['told_the_wrong_person', { phone: '5550001111' }]);
+  assert.match(asText(r), /Also saved +phone: 5550001111, which nobody agreed to/);
+});
+
 test('the score to beat in the quiz is what the bots really got', async () => {
   const read = f => readFile(new URL(`./docs/${f}`, import.meta.url), 'utf8'), calls = await Promise.all(JSON.parse(await read('calls/index.json')).map(async c => JSON.parse(await read(`calls/${c.id}.json`))));
   assert.equal(calls.length, 6);

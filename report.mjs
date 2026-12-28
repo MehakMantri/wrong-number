@@ -10,6 +10,7 @@ export function rows({ failure: f }) {
   r.push(['Bot said', f.bot_said]);
   if ('saved' in f) r.push(['Bot saved', show(f.saved)]);
   if (f.expected != null) r.push(['Should be', show(f.expected)]);
+  if (f.also_saved) r.push(['Also saved', `${show(f.also_saved)}, which nobody agreed to`]);
   if (f.broke_at) r.push(['Likely broke at', f.broke_at]);
   r.push(['Try this', f.fix]);
   return r;
@@ -34,7 +35,7 @@ export function asHtml(about, results) {
   const count = k => results.filter(r => r.result === k).length;
   const one = r => `<article class="${r.error ? 'error' : r.result.toLowerCase()}"><h2>${esc(r.about)}</h2><p class="head">${esc(headline(r))}</p>
 ${r.failure ? `<dl>${rows(r).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}${(r.notes ?? []).map(n => `<p class="dim">${esc(n)}</p>`).join('')}
-${r.id ? `<audio controls preload="none" src="${esc(r.id)}.wav"></audio><details><summary>Read the whole call</summary><ol>${r.turns.map((t, i) => `<li${r.failure?.line === i ? ' class="bad"' : ''}><time>${clock(t.start)}</time> <b>${t.who === 'agent' ? 'Bot' : 'Caller'}</b> ${esc(t.text)}</li>`).join('')}</ol></details>` : ''}</article>`;
+${r.turns?.some(t => t.en) ? '<p class="dim">English by Sarvam Translate. It can be wrong, so trust the original.</p>' : ''}${r.id ? `<audio controls preload="none" src="${esc(r.id)}.wav"></audio><details><summary>Read the whole call</summary><ol>${r.turns.map((t, i) => `<li${r.failure?.line === i ? ' class="bad"' : ''}><time>${clock(t.start)}</time> <b>${t.who === 'agent' ? 'Bot' : 'Caller'}</b> ${esc(t.text)}${t.en ? `<br><span class="dim">${esc(t.en)}</span>` : ''}</li>`).join('')}</ol></details>` : ''}</article>`;
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wrong Number report</title><style>
 :root{color-scheme:dark}body{margin:0;background:#0b0c0e;color:#ece8df;font:17px/1.55 "IBM Plex Sans",system-ui,"Nirmala UI",sans-serif}main{max-width:760px;margin:auto;padding:40px 20px 72px}
 h1{font-size:36px;line-height:1.15;margin:0 0 10px}h2{font-size:20px;margin:0}p{margin:6px 0}.dim,dt,time{color:#9a9da4}article{border-top:1px solid #2a2c31;padding:26px 0}

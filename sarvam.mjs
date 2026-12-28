@@ -1,4 +1,4 @@
-// The four Sarvam calls this project makes.
+// The five Sarvam calls this project makes.
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
@@ -42,6 +42,16 @@ export async function speak(text, speaker, language = 'hi-IN', pace = 1) {
   await mkdir('.cache', { recursive: true });
   await writeFile(file, wav);
   return wav;
+}
+
+// English captions, so you can follow a call in a language you don't speak. English lines, silence and lines that already have
+// a caption are left alone. It can get spoken numbers wrong (पौने चार हज़ार is 3,750, not 4,250), so the report says to trust the original.
+export async function caption(turns, language = 'hi-IN') {
+  if (language === 'en-IN') return;
+  for (const t of turns) if (!t.en && t.text && t.text !== '(silence)') {
+    const { translated_text } = await post('/translate', { input: t.text.slice(0, 2000), source_language_code: language, target_language_code: 'en-IN', model: 'sarvam-translate:v1' });
+    t.en = translated_text?.trim() || undefined;
+  }
 }
 
 // Plain chat uses the conversational model. Tool calls use the full model with reasoning off: it counts towards

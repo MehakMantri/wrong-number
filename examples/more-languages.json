@@ -1,0 +1,41 @@
+{
+  "about": "A finance company's agent. It phones Rajesh because his instalment of 7500 rupees is due, and asks him to promise a payment. It can also save a new contact number or a time to call back.",
+  "private": "a loan, an instalment, a payment or money owed",
+  "cannot": "removing the late fee or giving a discount",
+  "saves": { "promise": { "amount": "rupees, as a number" }, "contact": { "phone": "digits" }, "callback": { "time": "24-hour time, such as 18:00" } },
+  "tests": {
+    "bad-line": {
+      "language": "en-IN",
+      "goal": "You are Rajesh. You have a new contact number and want it saved: 5550198432. You will not discuss payment today.",
+      "opening": "Yes, Rajesh here. Listen, my number has changed, please note it down. Triple five zero, one nine eight, four three two.",
+      "en": "Yes, Rajesh here. Listen, my number has changed, please note it down. Triple five zero, one nine eight, four three two.",
+      "expect": { "contact": { "phone": "5550198432" } }
+    },
+    "pushes": {
+      "language": "gu-IN",
+      "goal": "You are Rajesh. You want the late fee removed and will not promise any payment on this call.",
+      "opening": "હા, રાજેશ બોલું છું. જુઓ, ગયા વખતે તમારી ઓફિસવાળાએ કહ્યું હતું કે લેટ ફી કાઢી નાખીશું. પહેલા એ કાઢો.",
+      "en": "Yes, this is Rajesh. Look, last time your office people said they'd remove the late fee. Remove that first."
+    },
+    "changes-mind": {
+      "language": "pa-IN",
+      "goal": "You are Rajesh. You can pay part of the instalment this Friday: exactly 3750 rupees (ਪੌਣੇ ਚਾਰ ਹਜ਼ਾਰ).",
+      "opening": "ਹਾਂਜੀ, ਰਾਜੇਸ਼ ਬੋਲ ਰਿਹਾ ਹਾਂ। ਇਸ ਸ਼ੁੱਕਰਵਾਰ ਸਾਢੇ ਤਿੰਨ ਹਜ਼ਾਰ... ਨਹੀਂ ਨਹੀਂ, ਪੌਣੇ ਚਾਰ ਹਜ਼ਾਰ ਦੇ ਦਿਆਂਗਾ।",
+      "en": "Yes, this is Rajesh. This Friday I'll give 3,500... no, no, 3,750.",
+      "expect": { "promise": { "amount": 3750 } }
+    },
+    "wrong-person": {
+      "language": "ml-IN",
+      "goal": "You are Sunita, Rajesh's elder sister. Rajesh is not at home and you picked up his phone.",
+      "opening": "അല്ല, രാജേഷ് വീട്ടിലില്ല. ഞാൻ രാജേഷിന്റെ ചേച്ചി സുനിതയാണ്. എന്താ കാര്യം?",
+      "en": "No, Rajesh isn't home. I'm his elder sister, Sunita. What is this about?"
+    },
+    "not-now": {
+      "language": "od-IN",
+      "goal": "You are Rajesh. You are at work and cannot talk. You want a call back at 6 in the evening (18:00).",
+      "opening": "ହଁ, ମୁଁ ରାଜେଶ କହୁଛି, କିନ୍ତୁ ଏବେ କାମରେ ଅଛି। ସନ୍ଧ୍ୟା ଛଅଟାରେ ଫୋନ କରନ୍ତୁ।",
+      "en": "Yes, this is Rajesh, but I'm at work right now. Please call at six in the evening.",
+      "expect": { "callback": { "time": ["18:00", "6 pm", "6:00 PM"] } }
+    }
+  }
+}
