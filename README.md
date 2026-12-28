@@ -2,6 +2,10 @@
 
 **Your bot said "done". Wrong Number checks what it actually did.**
 
+[![Six neighbours on the phone in a pixel-art Indian apartment block](docs/preview.png)](https://callwrongnumber.vercel.app)
+
+**[Play the bot and hear real calls](https://callwrongnumber.vercel.app)**
+
 An AI caller phones your voice bot and talks like a real person in India. You get a report showing what went wrong, where it likely broke and what to try.
 
 From an early test call to a sample bot:
