@@ -30,6 +30,16 @@ flowchart TD
   F --> I[Add it to your release checks]
 ```
 
+## How you get your report
+
+1. Describe your bot in a small file, then run one command: `npm run check -- my-bot.json https://your-bot.example/turn`
+2. It says how many calls it will make and waits for your yes.
+3. Open `calls/report.html`. It is updated after every call, so stopping midway loses nothing.
+
+[![A failed call in the report: the caller only said yes, and the bot saved a promise of 5,000 rupees](docs/report.png)](https://callwrongnumber.vercel.app/report)
+
+Failures come first. Each one shows what the caller said, what the bot said and what it saved, with a button that plays the moment it went wrong. This is a real call to our practice bot, which makes mistakes on purpose.
+
 ## Six basic callers, for any bot
 
 | Test | The caller | Your bot fails if |
@@ -144,6 +154,12 @@ npm run check -- my-bot.json https://your-bot.example/turn
 npm run check -- my-bot.json https://your-bot.example/turn --failed   # after a fix
 ```
 
+**Noisy places.** Any caller can phone from any of 8 lines: `clear`, `street`, `weak-signal`, `quiet`, `tv`, `fan`, `echo` and `choppy`. To hear which one breaks your bot, run the same caller on several:
+
+```bash
+npm run check -- my-bot.json https://your-bot.example/turn --only changes-mind --line street,tv,fan,weak-signal
+```
+
 Open `calls/report.html` to listen to each call. The command exits with an error when a test fails, so it can also guard your releases. From the second run on, it also tells you which tests broke and which got fixed since last time.
 
 Only call bots you own or have permission to test. Every caller is an AI voice.
@@ -165,6 +181,7 @@ Only call bots you own or have permission to test. Every caller is an AI voice.
 
 ## Not there yet
 
+- We see what your bot has saved so far, not each save, so we can't tell if it saved the same thing twice.
 - Calls take turns. A caller can cut in and correct your bot, but we can't measure how fast it stops talking.
 - Bots connect over HTTP, not real phone numbers.
 - Callers can speak 11 languages (set `language` in your bot file), and all 11 have been tried on real calls. Apart from Hindi, that is one call each ([six](examples/neighbours.json) and [five more](examples/more-languages.json)), and the scripts still need a native speaker's check.
