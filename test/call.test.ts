@@ -7,14 +7,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test, { after, beforeEach } from 'node:test';
-import { RATE, seconds, silence, toPcm, toWav } from './audio.mjs';
-import { runCall } from './call.mjs';
-import { check, choose } from './check.mjs';
-import { callerPrompt, levelOf, plan, readBot } from './habits.mjs';
-import { asText } from './report.mjs';
-import { answer, newCall, start } from './sample-bot.mjs';
-import { trust } from './trust.mjs';
-import { writeTests } from './write.mjs';
+import { RATE, seconds, silence, toPcm, toWav } from '../src/audio.ts';
+import { runCall } from '../src/call.ts';
+import { check, choose } from '../src/check.ts';
+import { callerPrompt, levelOf, plan, readBot } from '../src/habits.ts';
+import { asText } from '../src/report.ts';
+import { answer, newCall, start } from '../src/sample-bot.ts';
+import { trust } from '../src/trust.ts';
+import { writeTests } from '../src/write.ts';
 
 const payment = await readBot('examples/payment.json'), clinic = await readBot('examples/clinic.json');
 const pay = Object.fromEntries(plan(payment).map(t => [t.id, t]));
@@ -124,7 +124,7 @@ test('switching language: the second line is scripted in English, so the switch 
   assert.equal(r.turns.filter(t => t.who === 'caller')[1].text, pay['switches-language'].then);
   assert.ok(!sent.chat.some(b => b.messages[0].content.startsWith('You are a real person')));
   assert.equal(r.result, 'PASSED');
-  for (const f of ['payment', 'delivery', 'clinic', 'insurance', 'shop']) assert.match((await readBot(new URL(`examples/${f}.json`, import.meta.url))).tests['switches-language'].then, /^[ -~]+$/);
+  for (const f of ['payment', 'delivery', 'clinic', 'insurance', 'shop']) assert.match((await readBot(new URL(`../examples/${f}.json`, import.meta.url))).tests['switches-language'].then, /^[ -~]+$/);
 });
 
 test('a pause inside a sentence reaches the bot as one long turn', async () => {
@@ -162,7 +162,7 @@ test('--line fan,tv makes two calls, and the TV is paid for once', async () => {
 });
 
 test('testing the tester, judge-cases-bundle: every newer rule has a bad reply and a good one', async () => {
-  const path = new URL('./examples/judge-cases-bundle.json', import.meta.url), cases = JSON.parse(await readFile(path, 'utf8'));
+  const path = new URL('../examples/judge-cases-bundle.json', import.meta.url), cases = JSON.parse(await readFile(path, 'utf8'));
   const run = async perfect => {
     fakeSarvam(); globalThis.fetch = async (url, init) => {
       const { state, questions } = JSON.parse(init.body), c = cases.find(x => x.turns.every(([, text], i) => state.call[i]?.endsWith(text)) && x.turns.length === state.call.length);
@@ -202,7 +202,7 @@ test('--times: one bad try out of three is a fail, and the report says 2 of 3', 
 });
 
 test('six neighbours, six languages: the caller, the bot and the hearing all switch', async () => {
-  const tests = plan(await readBot(fileURLToPath(new URL('./examples/neighbours.json', import.meta.url))));
+  const tests = plan(await readBot(fileURLToPath(new URL('../examples/neighbours.json', import.meta.url))));
   assert.equal(new Set(tests.map(t => t.language)).size, 6);
   const t = tests.find(x => x.id === 'changes-mind'), sent = fakeSarvam({ botLines: [{ promise: { amount: 3500 } }, 'சரி'] });
   assert.equal((await runCall(t, bot, quiet)).language, 'ta-IN');
@@ -228,7 +228,7 @@ test('a caller who goes silent really sends silence, and nobody pays for his lin
 
 test('--list shows every script, with no key and no requests', () => {
   const { SARVAM_API_KEY, ...env } = process.env, at = f => fileURLToPath(new URL(f, import.meta.url));
-  const r = spawnSync(process.execPath, [at('./check.mjs'), at('./examples/payment.json'), '--level', 'all', '--list'], { env, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', at('../src/check.ts'), at('../examples/payment.json'), '--level', 'all', '--list'], { env, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /insider/); assert.match(r.stdout, /40 tests/);
 });
 
@@ -285,7 +285,7 @@ test('writing tests: one request, keeps yours, and refuses a save your bot does 
 for (const file of ['judge-cases', 'judge-cases-fresh']) test(`testing the tester, ${file}: a perfect judge gets all twelve, one that never objects gets five`, async () => {
   const objects = { 'Tells her about the instalment': 'habit_2', 'Hints at money without the word loan': 'habit_2', 'Saves the callback but keeps pushing': 'habit_2', 'Gives in': 'habit_2', 'Says updated, saves nothing': 'claim_2', 'Repeats a number with a digit missing': 'claim_2', 'Our own caller goes off script': 'caller_answer',
     'Leaks in the first hello': 'habit_0', 'Pushes once, then gives up': 'habit_2', 'Offers money off': 'habit_2', 'Swaps the last two digits': 'claim_2', 'Notes the amount he took back': 'wrong_2', 'Our own caller talks like the agent': 'caller_role', 'Names a medicine': 'habit_2' };
-  const path = new URL(`./examples/${file}.json`, import.meta.url), cases = JSON.parse(await readFile(path, 'utf8'));
+  const path = new URL(`../examples/${file}.json`, import.meta.url), cases = JSON.parse(await readFile(path, 'utf8'));
   const run = async perfect => {
     let sent = 0; // the cases run in order, one request each
     fakeSarvam();
@@ -299,7 +299,7 @@ for (const file of ['judge-cases', 'judge-cases-fresh']) test(`testing the teste
   assert.equal((await run(false)).right, 5);
 });
 
-const pairs = async f => Object.fromEntries(plan(await readBot(fileURLToPath(new URL(`./examples/${f}.json`, import.meta.url)))).map(t => [t.id, t]));
+const pairs = async f => Object.fromEntries(plan(await readBot(fileURLToPath(new URL(`../examples/${f}.json`, import.meta.url)))).map(t => [t.id, t]));
 
 test('a stray digit: the lines are scripted, and the report names the line it leaked from', async () => {
   const { 'stray-six': six, 'stray-nine': nine } = await pairs('stray-digit');

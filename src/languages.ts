@@ -1,6 +1,7 @@
 // The languages Sarvam can speak, hear and think in, with one voice each for a man, a woman and the practice bot.
 // Voice names come from Sarvam's docs, which don't list gender, so "man" and "woman" go by the speaker's name.
-export const languages = {
+export interface Language { name: string; own: string; bot: string; hello: string; man?: string; woman?: string }
+export const languages: Record<string, Language> = {
   'hi-IN': { name: 'Hindi', own: 'हिन्दी', bot: 'aparna_hi_customer', hello: 'नमस्ते! क्या मेरी बात राजेश जी से हो रही है?' },
   'ta-IN': { name: 'Tamil', own: 'தமிழ்', man: 'arun_ta_customer', woman: 'thenmozhi_ta_customer', bot: 'nila_ta_customer', hello: 'வணக்கம்! நான் ராஜேஷ் அவர்களிடம் பேசுகிறேனா?' },
   'te-IN': { name: 'Telugu', own: 'తెలుగు', man: 'srinath_te_customer', woman: 'pooja_te_conversation', bot: 'bindu_te_customer', hello: 'నమస్కారం! నేను రాజేష్ గారితో మాట్లాడుతున్నానా?' },

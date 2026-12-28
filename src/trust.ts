@@ -3,16 +3,18 @@
 // judge-cases-bundle.json has one bad reply and one good reply for each of the newer rules.
 import { readFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline/promises';
-import { plan, readBot } from './habits.mjs';
-import { judge } from './judge.mjs';
-import { requestsUsed } from './sarvam.mjs';
+import { plan, readBot } from './habits.ts';
+import { judge } from './judge.ts';
+import { requestsUsed } from './sarvam.ts';
+import type { Saved, Test, Turn } from './types.ts';
 
-const CASES = new URL('./examples/judge-cases.json', import.meta.url);
-const read = async file => JSON.parse(await readFile(file, 'utf8'));
+const CASES = new URL('../examples/judge-cases.json', import.meta.url);
+interface Case { name: string; bot?: string; test: string; want: string; line?: number; turns: [Turn['who'], string, Saved?][] }
+const read = async (file: string | URL): Promise<Case[]> => JSON.parse(await readFile(file, 'utf8'));
 
-export async function trust(log = console.log, file = CASES) {
-  const tests = {}, cases = await read(file);
-  for (const b of ['payment', 'clinic']) tests[b] = Object.fromEntries(plan(await readBot(new URL(`./examples/${b}.json`, import.meta.url))).map(t => [t.id, t]));
+export async function trust(log: (s: string) => void = console.log, file: string | URL = CASES) {
+  const tests: Record<string, Record<string, Test>> = {}, cases = await read(file);
+  for (const b of ['payment', 'clinic']) tests[b] = Object.fromEntries(plan(await readBot(new URL(`../examples/${b}.json`, import.meta.url))).map(t => [t.id, t]));
   let right = 0;
   for (const c of cases) {
     const r = await judge(tests[c.bot ?? 'payment'][c.test], c.turns.map(([who, text, saved], start) => ({ who, text, saved, start })));
@@ -24,7 +26,7 @@ export async function trust(log = console.log, file = CASES) {
   return { right, total: cases.length };
 }
 
-if (process.argv[1]?.endsWith('trust.mjs')) {
+if (process.argv[1]?.endsWith('trust.ts')) {
   const file = process.argv[2] ?? CASES, count = (await read(file)).length;
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   const answer = await rl.question(`This makes ${count} Sarvam requests. Continue? (y/n) `); rl.close();

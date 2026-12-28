@@ -6,14 +6,19 @@
   "type": "module",
   "private": true,
   "engines": {
-    "node": ">=22"
+    "node": ">=22.9"
   },
   "scripts": {
-    "check": "node --env-file-if-exists=.env check.mjs",
-    "write": "node --env-file-if-exists=.env write.mjs",
-    "bot": "node --env-file=.env sample-bot.mjs",
-    "trust": "node --env-file-if-exists=.env trust.mjs",
-    "show": "node --env-file-if-exists=.env show.mjs",
-    "test": "node --test"
+    "check": "node --experimental-strip-types --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/check.ts",
+    "write": "node --experimental-strip-types --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/write.ts",
+    "bot": "node --experimental-strip-types --disable-warning=ExperimentalWarning --env-file=.env src/sample-bot.ts",
+    "trust": "node --experimental-strip-types --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/trust.ts",
+    "show": "node --experimental-strip-types --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/show.ts",
+    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test",
+    "types": "tsc"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3"
   }
 }

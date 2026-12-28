@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { lines, mix, RATE, seconds, silence, toPcm, toWav } from './audio.mjs';
-import { habits, LEVELS, levelOf, plan, readBot } from './habits.mjs';
-import { clock, decided, questionsFor, same, verdict } from './judge.mjs';
-import { asHtml, asJunit, asText } from './report.mjs';
-import { peaks, tests } from './show.mjs';
+import { lines, mix, RATE, seconds, silence, toPcm, toWav } from '../src/audio.ts';
+import { habits, LEVELS, levelOf, plan, readBot } from '../src/habits.ts';
+import { clock, decided, questionsFor, same, verdict } from '../src/judge.ts';
+import { asHtml, asJunit, asText } from '../src/report.ts';
+import { peaks, tests } from '../src/show.ts';
 
 const pay = Object.fromEntries(plan(await readBot('examples/payment.json')).map(t => [t.id, t]));
 const clinic = Object.fromEntries(plan(await readBot('examples/clinic.json')).map(t => [t.id, t]));
@@ -153,7 +153,7 @@ test('forty callers, and every example script is complete', async () => {
 });
 
 test('the tests on the page are the tests in the tool', async () => {
-  assert.deepEqual(JSON.parse(await readFile(new URL('./docs/tests.json', import.meta.url), 'utf8')), JSON.parse(JSON.stringify(await tests())), 'run: npm run show -- tests');
+  assert.deepEqual(JSON.parse(await readFile(new URL('../docs/tests.json', import.meta.url), 'utf8')), JSON.parse(JSON.stringify(await tests())), 'run: npm run show -- tests');
 });
 
 test('a number heard in two halves was heard, and one extra digit was not', () => {
@@ -170,13 +170,13 @@ test('a leak does not hide something the bot made up and saved', () => {
 });
 
 test('the score to beat in the quiz is what the bots really got', async () => {
-  const read = f => readFile(new URL(`./docs/${f}`, import.meta.url), 'utf8'), calls = await Promise.all(JSON.parse(await read('calls/index.json')).map(async c => JSON.parse(await read(`calls/${c.id}.json`))));
+  const read = f => readFile(new URL(`../docs/${f}`, import.meta.url), 'utf8'), calls = await Promise.all(JSON.parse(await read('calls/index.json')).map(async c => JSON.parse(await read(`calls/${c.id}.json`))));
   assert.equal(calls.length, 6);
   assert.equal(+(await read('index.html')).match(/const REAL = (\d)/)[1], calls.filter(c => c.result === 'PASSED').length);
 });
 
 test('every panel on the site has an address that Vercel knows', async () => {
-  const read = f => readFile(new URL(f, import.meta.url), 'utf8'), page = await read('./docs/index.html'), rules = JSON.parse(await read('./vercel.json')).rewrites.map(w => w.source);
+  const read = f => readFile(new URL(f, import.meta.url), 'utf8'), page = await read('../docs/index.html'), rules = JSON.parse(await read('../vercel.json')).rewrites.map(w => w.source);
   const known = rules[0].match(/\((.+)\)/)[1].split('|').sort(), names = o => [...o.matchAll(/(?:^|, )'?([a-z-]+)'?(?=:|, )/g)].map(m => m[1]);
   const used = [...new Set([...page.matchAll(/(?:href="|link\([^)]*?, '|go\([`'])\/([a-z-]+)["'`]/g)].map(m => m[1]))];
   const callers = names(page.match(/const WHO = \{ (.*?) \};/)[1]).filter(n => n in JSON.parse(JSON.stringify(habits)));
@@ -238,7 +238,7 @@ test('the JUnit file survives anything a bot says', () => {
 });
 
 test('TESTS.md names every caller, every line, and nothing else', async () => {
-  const listed = [...(await readFile(new URL('./TESTS.md', import.meta.url), 'utf8')).matchAll(/^\| `([\w-]+)`/gm)].map(m => m[1]);
+  const listed = [...(await readFile(new URL('../TESTS.md', import.meta.url), 'utf8')).matchAll(/^\| `([\w-]+)`/gm)].map(m => m[1]);
   assert.deepEqual(listed.sort(), [...Object.keys(habits), ...lines].sort());
 });
 

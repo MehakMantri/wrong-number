@@ -169,7 +169,16 @@ Only call bots you own or have permission to test. Every caller is an AI voice.
 - A call stops as soon as the result is clear. Add `--full` to hear the rest.
 - The same words in the same voice are paid for once, then reused.
 - Code compares saved values. The AI judge is only asked what code can't tell.
-- `npm test` runs whole calls on fake replies, with no key.
+- `npm test` runs whole calls on fake replies, with no key. `npm install` once, then `npm run types` checks the code.
+
+## What's where
+
+| Folder | What's inside |
+|---|---|
+| [`src`](src) | the tool: the callers, the phone call, the judge and the report |
+| [`examples`](examples) | ready scripts for five kinds of business |
+| [`test`](test) | the offline tests |
+| [`docs`](docs) | the website |
 
 ## Built with Sarvam
 

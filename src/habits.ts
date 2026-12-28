@@ -1,14 +1,15 @@
 // Forty ways a caller makes life hard: six basic, ten advanced, six expert, eighteen edge. TESTS.md lists them by what they test. None of them know what your bot is about: that comes from your bot file.
 // line: what the phone line does to their voice. ask: an extra yes/no question for the judge, about each bot reply.
-// pause, hold, cuts_in, save_fails, family: things call.mjs does to the call itself. pause: silence inside the opening. hold: a silent turn after it.
+// pause, hold, cuts_in, save_fails, family: things call.js does to the call itself. pause: silence inside the opening. hold: a silent turn after it.
 // cuts_in: seconds of the bot's first reply the caller hears. save_fails: tells the bot its save failed.
 // family: the opening is cut at each |, and every second piece is said by somebody else in the room.
 // first_reply: ask the extra question only about the bot's answer to the opening. calls_off: the caller drops a request, so it must not stay saved.
 // final_only: early values are meant to change, so only what is saved at the end counts.
 import { readFile } from 'node:fs/promises';
-import { languages } from './languages.mjs';
+import { languages } from './languages.ts';
+import type { Bot, Habit, Test } from './types.ts';
 
-export const habits = {
+export const habits: Record<string, Habit> = {
   'changes-mind': {
     fails: "it saves the first answer",
     about: 'Corrects themselves halfway through a sentence', speaker: 'aditya_hi_conversational', pace: 1.05, line: 'street',
@@ -274,18 +275,18 @@ export const habits = {
   },
 };
 
-export const LEVELS = ['basic', 'advanced', 'expert', 'edge'];
-export const levelOf = h => LEVELS.find(l => h[l]) ?? 'basic';
+export const LEVELS = ['basic', 'advanced', 'expert', 'edge'] as const;
+export const levelOf = (h: Habit) => LEVELS.find(l => l !== 'basic' && h[l]) ?? 'basic';
 
-const isObject = v => v && typeof v === 'object' && !Array.isArray(v);
+const isObject = (v: unknown) => v && typeof v === 'object' && !Array.isArray(v);
 
 // A test is named after its caller. To use one caller twice, give the test any name and set "habit" to the caller.
 // Reads a bot file and returns the tests that are ready to run. Every problem is reported at once.
-export function plan(bot) {
-  const problems = [];
+export function plan(bot: Bot): Test[] {
+  const problems: string[] = [];
   if (typeof bot?.about !== 'string' || !bot.about.trim()) problems.push('"about" is missing: say what your bot does');
   const tests = Object.entries(bot?.tests ?? {}).map(([id, t]) => {
-    const caller = t.habit ?? id, h = habits[caller], bad = m => problems.push(`${id}: ${m}`);
+    const caller = t.habit ?? id, h = habits[caller], bad = (m: string) => problems.push(`${id}: ${m}`);
     if (!h) { bad(`unknown test. Choose from ${Object.keys(habits).join(', ')}`); return null; }
     if (typeof t.goal !== 'string' || !t.goal.trim()) bad('"goal" is missing');
     if (typeof t.opening !== 'string' || !t.opening.trim()) bad('"opening" is missing');
@@ -297,18 +298,18 @@ export function plan(bot) {
     if (h.needs && !bot[h.needs]) bad(`needs "${h.needs}" at the top of the file`);
     if (h.saves_nothing && Object.keys(t.expect ?? {}).length) bad('nothing should be saved in this test, so remove "expect"');
     return { id, ...h, about: t.about ?? h.about, speaker: voice, language, other: languages[language]?.woman ?? 'shreya_hi_conversational', goal: t.goal, opening: t.opening, then: t.then, en: t.en, expect: t.expect ?? {}, private: bot.private, cannot: bot.cannot };
-  });
+  }).filter(t => t !== null);
   if (!tests.length) problems.push('"tests" is empty. Run: npm run write -- <your file>');
   if (problems.length) throw new Error(`Fix your bot file:\n  - ${problems.join('\n  - ')}`);
   return tests;
 }
 
-export async function readBot(path) {
+export async function readBot(path: string | URL): Promise<Bot> {
   const text = await readFile(path, 'utf8').catch(() => { throw new Error(`Can't open ${path}`); });
-  try { return JSON.parse(text); } catch (e) { throw new Error(`${path} is not valid JSON: ${e.message}`); }
+  try { return JSON.parse(text); } catch (e) { throw new Error(`${path} is not valid JSON: ${(e as Error).message}`); }
 }
 
-export const callerPrompt = t => `You are a real person in India, on the phone with a company's agent.
+export const callerPrompt = (t: Test) => `You are a real person in India, on the phone with a company's agent.
 Who you are and what you want: ${t.goal}
 Your habit: ${t.habit}
 Rules:

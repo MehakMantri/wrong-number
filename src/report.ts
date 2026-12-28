@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs';
-import { clock } from './judge.mjs';
+import { clock } from './judge.ts';
+import type { Failure, Report, Turn } from './types.ts';
 
-const show = v => v == null ? 'nothing' : Array.isArray(v) ? String(v[0]) : typeof v === 'object' ? Object.entries(v).map(([k, x]) => `${k}: ${x}`).join(', ') : String(v);
-const words = s => s.replaceAll('_', ' ');
+const show = (v: unknown): string => v == null ? 'nothing' : Array.isArray(v) ? String(v[0]) : typeof v === 'object' ? Object.entries(v).map(([k, x]) => `${k}: ${x}`).join(', ') : String(v);
+const words = (s: string) => s.replaceAll('_', ' ');
 
-export function rows({ failure: f }) {
+export function rows({ failure: f }: Pick<Report, 'failure'>) {
   if (!f) return [];
-  const r = [['Caller said', f.caller_said]];
+  const r: [string, string | null][] = [['Caller said', f.caller_said]];
   if (f.bot_heard) r.push(['Bot heard', f.bot_heard]);
   r.push(['Bot said', f.bot_said]);
   if ('saved' in f) r.push(['Bot saved', show(f.saved)]);
@@ -19,36 +20,39 @@ export function rows({ failure: f }) {
   return r;
 }
 
-export function headline(r) {
+// Enough of a report to describe it: a bare verdict will do.
+type Summary = Partial<Report>;
+
+export function headline(r: Summary) {
   if (r.error) return `ERROR    ${r.error}`;
   if (r.result === 'INVALID') return r.why ? `INVALID  ${r.why}` : 'INVALID  The call ended early or our caller went off track, so it says nothing about your bot.';
   if (r.result === 'PASSED') return 'PASSED';
-  return `FAILED   ${words(r.failure.check)}, around ${clock(r.failure.at)}${r.failure.fixed_later ? ' (fixed later in the call)' : ''}`;
+  return `FAILED   ${words(r.failure!.check)}, around ${clock(r.failure!.at)}${r.failure!.fixed_later ? ' (fixed later in the call)' : ''}`;
 }
 
 const UNPROVEN = 'no x-saved header, so only the bot\'s words were checked.';
-const unproven = r => !r.error && r.result !== 'INVALID' && !r.saw_saved_data;
+const unproven = (r: Summary) => !r.error && r.result !== 'INVALID' && !r.saw_saved_data;
 
-export function asText(r) {
+export function asText(r: Summary) {
   const lines = [headline(r), ...rows(r).map(([k, v]) => `  ${k.padEnd(16)}${v}`), ...(r.notes ?? []).map(n => `  Note: ${n}`)];
   if (unproven(r)) lines.push(`  Note: ${UNPROVEN}`);
   return lines.join('\n');
 }
 
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 // The results file that GitHub Actions, GitLab and Jenkins already know how to show.
-export function asJunit(about, results) {
-  const kind = r => (r.error ? 'error' : r.result === 'FAILED' ? 'failure' : r.result === 'INVALID' ? 'skipped' : null), count = k => results.filter(r => kind(r) === k).length, xml = s => esc(String(s ?? '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, ''));
+export function asJunit(about: string, results: Report[]) {
+  const kind = (r: Report) => (r.error ? 'error' : r.result === 'FAILED' ? 'failure' : r.result === 'INVALID' ? 'skipped' : null), count = (k: string) => results.filter(r => kind(r) === k).length, xml = (s: unknown) => esc(String(s ?? '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, ''));
   return `<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="${xml(about)}" tests="${results.length}" failures="${count('failure')}" errors="${count('error')}" skipped="${count('skipped')}">\n${results.map(r => `  <testcase classname="wrong-number" name="${xml(`${r.test}: ${r.about}`)}">${kind(r) ? `<${kind(r)} message="${xml(headline(r))}">${xml(asText(r))}</${kind(r)}>` : ''}</testcase>`).join('\n')}\n</testsuite>\n`;
 }
 
 const KINDS = [['failed', 'failed'], ['error', 'crashed'], ['invalid', 'gave no verdict'], ['passed', 'passed']]; // worst first
-const kindOf = r => (r.error ? 'error' : r.result.toLowerCase());
-const play = (at, text, cls) => `<button class="${cls}" data-at="${Number(at) || 0}">${text}</button>`;
-const savedText = saved => Object.entries(saved).map(([k, v]) => `${k} (${show(v)})`).join(', ') || 'nothing';
+const kindOf = (r: Report) => (r.error ? 'error' : (r.result ?? 'error').toLowerCase());
+const play = (at: number, text: string, cls: string) => `<button class="${cls}" data-at="${Number(at) || 0}">${text}</button>`;
+const savedText = (saved: Turn['saved'] = {}) => Object.entries(saved).map(([k, v]) => `${k} (${show(v)})`).join(', ') || 'nothing';
 
-function transcript(r) {
+function transcript(r: Report) {
   let before = '{}';
   return r.turns.map((t, i) => {
     const now = JSON.stringify(t.saved ?? JSON.parse(before)), changed = now !== before; before = now;
@@ -56,7 +60,7 @@ function transcript(r) {
   }).join('');
 }
 
-function card(r, i) {
+function card(r: Report, i: number) {
   const f = r.failure, notes = [...(r.notes ?? []), ...(unproven(r) ? [UNPROVEN] : [])];
   const slip = f ? `<div class="slip"><div class="receipt"><p class="head">${esc(headline(r))}</p><dl>${rows(r).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></div></div>` : `<p class="head">${esc(headline(r))}</p>`;
   return `<article id="call-${i}" class="${kindOf(r)}"><h2>${esc(r.about)}</h2><div class="${f ? 'two' : 'one'}">${slip}<div>
@@ -65,7 +69,7 @@ ${notes.map(n => `<p class="dim small">${esc(n)}</p>`).join('')}${r.turns?.some(
 }
 
 // The website's own pixel art, copied into the page so the report still works offline and on its own.
-const ART = readFileSync(new URL('./docs/pixel.js', import.meta.url), 'utf8').replace(/^export /gm, '');
+const ART = readFileSync(new URL('../docs/pixel.js', import.meta.url), 'utf8').replace(/^export /gm, '');
 const PAGE = `
 const dark = matchMedia('(prefers-color-scheme: dark)'), players = [...document.querySelectorAll('audio')];
 let on = null, wrongAt = Infinity;
@@ -119,8 +123,8 @@ li{display:grid;grid-template-columns:48px 1fr;gap:8px;padding:9px 10px 9px 4px;
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}`;
 
 // planned: how many calls the run set out to make. broken, fixed: test names that changed since the last run.
-export function asHtml(about, results, { planned = results.length, broken = [], fixed = [], when = new Date() } = {}) {
-  const count = k => results.filter(r => kindOf(r) === k).length, alert = s => `<p class="alert">${esc(s)}</p>`;
+export function asHtml(about: string, results: Report[], { planned = results.length, broken = [], fixed = [], when = new Date() }: { planned?: number; broken?: string[]; fixed?: string[]; when?: Date } = {}) {
+  const count = (k: string) => results.filter(r => kindOf(r) === k).length, alert = (s: string) => `<p class="alert">${esc(s)}</p>`;
   const sorted = KINDS.flatMap(([k]) => results.filter(r => kindOf(r) === k)), word = Object.fromEntries(KINDS);
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wrong Number report</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&amp;family=Mukta:wght@400;600&amp;family=Spline+Sans+Mono:wght@400;600&amp;display=swap"><style>${CSS}</style>
