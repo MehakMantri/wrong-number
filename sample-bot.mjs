@@ -29,6 +29,7 @@ export async function answer(call, heard) {
       let result = 'saved';
       try {
         if (!TOOLS.some(x => x.function.name === t.function.name)) throw new Error('unknown tool');
+        if (call.failing) throw new Error('the database is down');
         call.saved[t.function.name] = JSON.parse(t.function.arguments);
       } catch (e) { result = `not saved: ${e.message}`; }
       call.talk.push({ role: 'tool', tool_call_id: t.id, content: result });
@@ -54,6 +55,7 @@ export function start(port = 0) {
       const id = req.headers['x-call-id'] ?? 'local';
       if (!calls.has(id)) calls.set(id, newCall(languages[req.headers['x-language']] ? req.headers['x-language'] : 'hi-IN'));
       const call = calls.get(id);
+      call.failing = req.headers['x-fail-saves'] === '1';
       const heard = size ? await hear(Buffer.concat(chunks), call.language) : '';
       const reply = size ? await answer(call, heard) : languages[call.language].hello;
       const audio = await speak(reply, languages[call.language].bot, call.language);

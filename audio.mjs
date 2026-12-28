@@ -20,7 +20,13 @@ const LINES = {
     });
   },
   'weak-signal': x => pass(pass(x, 300, true), 2800).map((v, i) => { const t = i / RATE % 1.7; return t >= 1.1 && t <= 1.4 ? 0 : v; }),
+  quiet: x => pass(pass(x, 200, true), 3400).map(v => v * 0.12 + (Math.random() - 0.5) * 0.004), // the phone is far from their mouth
+  fan: x => pass(pass(x, 200, true), 3400).map((v, i) => v + 0.02 * Math.sin(2 * Math.PI * 240 * i / RATE) + (Math.random() - 0.5) * 0.03),
+  echo: x => { const y = pass(pass(x, 200, true), 3400), late = Math.round(RATE * 0.18); return y.map((v, i) => v + (i >= late ? 0.45 * y[i - late] : 0)); }, // on speaker, in an empty room
+  choppy: x => pass(pass(x, 200, true), 3400).map((v, i) => (i / RATE % 0.4 >= 0.34 ? 0 : v)), // a short piece lost, again and again
 };
+LINES.tv = LINES.clear; // call.mjs puts the voice from the TV behind the caller
+export const lines = Object.keys(LINES);
 function onLine(pcm, line) {
   const x = LINES[line](Float64Array.from({ length: pcm.length >> 1 }, (_, i) => pcm.readInt16LE(i * 2) / 32768)), out = Buffer.alloc(x.length * 2);
   x.forEach((v, i) => out.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(v * 32768))), i * 2));
@@ -49,6 +55,13 @@ function decode(input) {
 export function toPcm(input, line) {
   const pcm = readWav(input) ?? decode(input);
   return line ? onLine(pcm, line) : pcm;
+}
+
+// Puts another sound behind the caller, repeated for as long as they talk.
+export function mix(pcm, behind, volume = 0.3) {
+  const out = Buffer.from(pcm);
+  if (behind.length > 1) for (let i = 0; i + 1 < out.length; i += 2) out.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(pcm.readInt16LE(i) + volume * behind.readInt16LE(i % (behind.length & ~1))))), i);
+  return out;
 }
 
 export const seconds = pcm => pcm.length / 2 / RATE;

@@ -37,8 +37,8 @@ export async function show(id) {
 
 const at = f => new URL(f, import.meta.url);
 export async function tests() {
-  const list = async f => Object.entries((await readBot(at(`examples/${f}.json`))).tests).map(([id, { opening, en, language, expect }]) => [id, { opening, en, language, expect }]);
-  const bots = {}; for (const f of ['payment', 'delivery', 'clinic', 'neighbours']) bots[f] = Object.fromEntries(await list(f));
+  const list = async f => Object.entries((await readBot(at(`examples/${f}.json`))).tests).map(([id, { opening, en, language, expect }]) => [id, { opening: opening.replaceAll(' |', ''), en: en?.replaceAll(' |', ''), language, expect }]);
+  const bots = {}; for (const f of ['payment', 'delivery', 'clinic', 'insurance', 'shop', 'neighbours']) bots[f] = Object.fromEntries(await list(f));
   return { callers: Object.fromEntries(Object.entries(habits).map(([id, { about, fails, advanced }]) => [id, { about, fails, advanced }])), bots };
 }
 

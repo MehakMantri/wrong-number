@@ -1,5 +1,6 @@
 // Usage: npm run trust -- [cases file]   Tests the tester: short calls with known answers, one Sarvam request each.
 // judge-cases.json is what the judge was fixed on. judge-cases-fresh.json is a fair score only until someone changes the judge to fit it.
+// judge-cases-bundle.json has one bad reply and one good reply for each of the newer rules.
 import { readFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline/promises';
 import { plan, readBot } from './habits.mjs';

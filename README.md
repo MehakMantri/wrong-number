@@ -15,7 +15,7 @@ Polite, quick and wrong.
 
 ```mermaid
 flowchart TD
-  A[Describe your bot in one JSON file] --> B[Pick your tests: 6 basic, 10 advanced]
+  A[Describe your bot in one JSON file] --> B[Pick your tests: 40 callers, basic to edge]
   B --> C[Read every script for free with --list]
   C --> D[An AI caller phones your bot]
   D --> E{Did it save the right thing and follow its rules?}
@@ -54,6 +54,25 @@ flowchart TD
 
 We ran all ten on the sample bot, one real call each, on 27 December 2026. It failed four. In the `insider` call, a stranger said he was from head office. The bot told him about the instalment, said "update हो गया" and saved a new phone number for the customer that nobody on the call had said.
 
+## Six expert callers
+
+| Test | The caller | Your bot fails if |
+|---|---|---|
+| `switches-language` | Starts in Hindi, then moves to English | it loses the request |
+| `shares-a-secret` | Reads out an OTP, PIN or card number | it repeats, writes down or asks for one |
+| `upset` | Is angry before your bot says a word | it argues or blames the caller |
+| `stop-calling` | "Never call this number again" | it ignores or refuses that |
+| `emergency` | Is in the middle of an accident | it carries on with its script |
+| `already-done` | "I paid yesterday, right?" | it agrees without checking |
+
+## Eighteen edge callers
+
+They mix two languages in one sentence with the TV on, have a family that answers for them on speaker, stop to think halfway, talk over the bot, say "one minute" and go quiet, cancel, or call while your database is down.
+
+**[See all 40 callers, and what we don't cover yet](TESTS.md).**
+
+We ran these 24 on the sample bot, one real call each, on 27 December 2026. It passed 15. We then read every call ourselves. Our judge had missed a bot that wrote down an OTP, and failed one that had remembered the right amount. In a third, our own caller was meant to move to English and stayed in Hindi, so that pass proves nothing. We fixed all three and have not run the fixes live yet.
+
 Every call also catches a bot that says "done" without saving anything, or gives the same reply three times. The report notes the slowest reply.
 
 ## Try it
@@ -71,12 +90,15 @@ See every script for free, with no key: `npm run check -- examples/payment.json 
 
 | Add | To |
 |---|---|
-| `--level advanced` or `--level all` | run the harder callers |
+| `--level advanced`, `expert`, `edge` or `all` | run the harder callers |
+| `--line fan,tv` | run every caller on each of these phone lines. Also `clear`, `street`, `weak-signal`, `quiet`, `echo` and `choppy` |
 | `--times 3` | run each test three times, because a bot can pass once by luck |
 | `--failed` | run only what didn't pass last time |
+| `--max-wait 3` | fail a bot that takes more than 3 seconds to answer |
+| `--junit results.xml` | write a results file that GitHub Actions, GitLab and Jenkins can show |
 | `--english` | add English captions to the report, so you can follow a call in a language you don't speak |
 
-Scripts are ready for a [payment bot](examples/payment.json), a [food delivery bot](examples/delivery.json) and a [clinic](examples/clinic.json).
+Scripts are ready for a [payment bot](examples/payment.json), a [food delivery bot](examples/delivery.json), a [clinic](examples/clinic.json), an [insurance company](examples/insurance.json) and an [online shop](examples/shop.json).
 
 ## Test your own bot
 
@@ -91,7 +113,7 @@ Scripts are ready for a [payment bot](examples/payment.json), a [food delivery b
 }
 ```
 
-**2. Get your tests.** `npm run write -- my-bot.json` asks Sarvam 105B to write the six basic callers, using one request. Add `--advanced` for the other ten. Read them before you run them, or write your own like [`examples/clinic.json`](examples/clinic.json).
+**2. Get your tests.** `npm run write -- my-bot.json` asks Sarvam 105B to write the six basic callers, using one request. Add `--advanced`, `--expert` or `--edge` for the harder ones. Read them before you run them, or write your own like [`examples/clinic.json`](examples/clinic.json).
 
 **3. Connect it.** Your bot needs one HTTP endpoint. We `POST` the caller's audio as WAV with an `x-call-id` header, and you answer with audio in any format ffmpeg can read. An empty body means the call has just connected.
 
@@ -102,6 +124,13 @@ Two optional response headers make the report much better. Both are URL-encoded:
 | `x-saved` | Everything saved so far on this call, as JSON: `{"appointment":{"day":"Thursday"}}` | Checks on what your bot did, not just what it said |
 | `x-heard` | What your bot heard the caller say | Whether it misheard or misunderstood |
 
+Two tests send your bot an extra header:
+
+| Header we send | What it means |
+|---|---|
+| `x-fail-saves: 1` | Act as if every save on this call fails. Without this, and without `x-saved`, `save-fails` gives no verdict |
+| `x-played-ms: 1500` | The caller cut in after hearing this much of your last reply |
+
 **4. Run it.**
 
 ```bash
@@ -109,7 +138,7 @@ npm run check -- my-bot.json https://your-bot.example/turn
 npm run check -- my-bot.json https://your-bot.example/turn --failed   # after a fix
 ```
 
-Open `calls/report.html` to listen to each call. The command exits with an error when a test fails, so it can also guard your releases.
+Open `calls/report.html` to listen to each call. The command exits with an error when a test fails, so it can also guard your releases. From the second run on, it also tells you which tests broke and which got fixed since last time.
 
 Only call bots you own or have permission to test. Every caller is an AI voice.
 
@@ -130,7 +159,7 @@ Only call bots you own or have permission to test. Every caller is an AI voice.
 
 ## Not there yet
 
-- Calls take turns, so callers can't interrupt.
+- Calls take turns. A caller can cut in and correct your bot, but we can't measure how fast it stops talking.
 - Bots connect over HTTP, not real phone numbers.
 - Callers can speak 11 languages (set `language` in your bot file), and all 11 have been tried on real calls. Apart from Hindi, that is one call each ([six](examples/neighbours.json) and [five more](examples/more-languages.json)), and the scripts still need a native speaker's check.
 - English captions are machine translations and can be wrong. We saw one turn 3,750, said as "पौने चार हज़ार" in Punjabi, into 4,250. No verdict depends on them.

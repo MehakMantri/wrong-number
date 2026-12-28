@@ -1,17 +1,20 @@
 // One phone call: the caller talks to a bot, then the call is judged and saved.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { callerPrompt } from './habits.mjs';
-import { seconds, silence, toPcm, toWav } from './audio.mjs';
+import { mix, RATE, seconds, silence, toPcm, toWav } from './audio.mjs';
 import { clock, decided, judge } from './judge.mjs';
 import { caption, chat, hear, speak } from './sarvam.mjs';
 
 const MAX_TURNS = 5;
+// What the TV says behind the caller. It has a time and a number in it on purpose. Voiced once, then reused.
+const TV = ['नमस्कार, अब तक की बड़ी ख़बरें। आज रात नौ बजे से बारिश की चेतावनी है। और क्रिकेट में भारत ने दो सौ अस्सी रन बना लिए हैं।', 'aparna_hi_customer'];
 
 // The whole integration: we POST the caller's WAV, your bot answers with audio. An empty body means "the call just connected".
 // Optional headers, both URL-encoded: x-saved (JSON of everything saved so far on this call) and x-heard (what the bot heard).
-async function askBot(url, id, wav, language) {
+// x-played-ms: how much of your last reply the caller heard before cutting in. x-fail-saves: please act as if every save on this call fails.
+async function askBot(url, id, wav, language, extra) {
   const began = performance.now();
-  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'audio/wav', 'x-call-id': id, 'x-language': language }, body: wav, signal: AbortSignal.timeout(60_000) })
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'audio/wav', 'x-call-id': id, 'x-language': language, ...extra }, body: wav, signal: AbortSignal.timeout(60_000) })
     .catch(e => { throw new Error(e.name === 'TimeoutError' ? 'Bot took more than 60 seconds to answer' : `Could not reach the bot at ${url}`, { cause: e }); });
   if (!res.ok) throw new Error(`Bot answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const audio = Buffer.from(await res.arrayBuffer()), wait = (performance.now() - began) / 1000;
@@ -30,17 +33,21 @@ async function askBot(url, id, wav, language) {
 export async function runCall(test, url, { log = console.log, full = false, english = false } = {}) {
   const id = `${test.id}-${Date.now()}`;
   const turns = [], tape = [], history = [{ role: 'system', content: callerPrompt(test) }];
-  let now = 0, wav = Buffer.alloc(0);
+  let now = 0, wav = Buffer.alloc(0), played;
   const record = (who, text, pcm, extra) => {
     turns.push({ who, start: now, text, ...extra }); tape.push(pcm, silence(0.25));
     log(`${clock(now)}  ${who === 'agent' ? 'Bot   ' : 'Caller'}  ${text}`);
     now += seconds(pcm) + 0.25;
   };
+  // Everything the caller's side sends, silence included, goes through here.
+  const onPhone = async pcm => toPcm(toWav(test.line === 'tv' ? mix(pcm, toPcm(await speak(...TV))) : pcm), test.line);
   let outcome = {}, error;
   // A call costs API credits, so whatever happened before a crash is still saved.
   try {
     for (let i = 0, over = false; ; i++) {
-      const { pcm, ...extra } = await askBot(url, id, wav, test.language);
+      const { pcm: reply, ...extra } = await askBot(url, id, wav, test.language, { ...(test.save_fails && { 'x-fail-saves': '1' }), ...(played && { 'x-played-ms': played }) });
+      const cut = test.cuts_in && i === 1 && seconds(reply) > test.cuts_in, pcm = cut ? reply.subarray(0, Math.round(test.cuts_in * RATE) * 2) : reply;
+      played = cut ? String(test.cuts_in * 1000) : undefined;
       // What the caller hears while waiting. The real wait is kept in the report; the tape caps it.
       const gap = silence(Math.min(extra.wait, 1.5)); tape.push(gap); now += seconds(gap);
       const said = await hear(toWav(pcm), test.language);
@@ -49,13 +56,17 @@ export async function runCall(test, url, { log = console.log, full = false, engl
       if (over || i === MAX_TURNS || (!full && decided(test, extra.saved))) break;
       history.push({ role: 'user', content: said || '(silence)' });
       // Real silence on the line, twice. It is never written or spoken by Sarvam, so it costs nothing extra.
-      if (test.silent && i) { const quiet = silence(4); record('caller', '(silence)', quiet); wav = toWav(quiet); over = i === 2; continue; }
-      const line = i ? (await chat(history, { temperature: 0.8 })).content.trim() : test.opening;
-      history.push({ role: 'assistant', content: line });
-      const text = line.replace('[END]', '').trim();
+      if (test.silent && i) { const quiet = await onPhone(silence(4)); record('caller', '(silence)', quiet); wav = toWav(quiet); over = i === 2; continue; }
+      if (test.hold && i === 1) { const quiet = await onPhone(silence(4)); record('caller', '(silence)', quiet); history.push({ role: 'assistant', content: '(silence)' }); wav = toWav(quiet); continue; }
+      const line = !i ? test.opening : i === 1 && test.then ? test.then : (await chat(history, { temperature: 0.8 })).content.trim();
+      const spoken = line.replace('[END]', '').trim(), family = test.family && !i;
+      const text = family ? spoken.split('|').map((p, k) => (k % 2 ? `(someone else: ${p.trim()})` : p.trim())).join(' ') : spoken;
+      history.push({ role: 'assistant', content: family ? text : line });
       over = line.includes('[END]') && !text.includes('?');
       if (!text) break;
-      const voice = toPcm(await speak(text, test.speaker, test.language, test.pace), test.line);
+      const parts = (family ? spoken.split('|') : test.pause && !i ? spoken.split('...') : [spoken]).map(p => p.trim()).filter(Boolean), said_by_caller = [];
+      for (const [k, p] of parts.entries()) said_by_caller.push(...(said_by_caller.length ? [silence(family ? 0.1 : 2)] : []), toPcm(await speak(p, family && k % 2 ? test.other : test.speaker, test.language, test.pace)));
+      const voice = await onPhone(Buffer.concat(said_by_caller));
       record('caller', text, voice, !i && test.en ? { en: test.en } : {});
       wav = toWav(voice);
     }

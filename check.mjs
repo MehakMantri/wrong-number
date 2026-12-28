@@ -1,30 +1,38 @@
-// Usage: npm run check -- <bot file> [bot url] [--level basic|advanced|all] [--only a,b] [--failed] [--times 3] [--full] [--english] [--list] [--yes]
+// Usage: npm run check -- <bot file> [bot url] [--level basic|advanced|expert|edge|all] [--line fan,tv] [--only a,b] [--failed] [--times 3] [--full] [--english] [--max-wait 3] [--junit results.xml] [--list] [--yes]
 import { readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { createInterface } from 'node:readline/promises';
+import { lines } from './audio.mjs';
 import { runCall } from './call.mjs';
-import { plan, readBot } from './habits.mjs';
-import { asHtml, asText } from './report.mjs';
+import { LEVELS, levelOf, plan, readBot } from './habits.mjs';
+import { asHtml, asJunit, asText } from './report.mjs';
 import { requestsUsed } from './sarvam.mjs';
 
 const LAST = 'calls/last.json';
 
-const LEVELS = { basic: t => !t.advanced, advanced: t => t.advanced, all: () => true };
+// Kept per bot, so testing a second bot never changes what you know about the first.
+const lastRuns = async () => { try { return JSON.parse(await readFile(LAST, 'utf8')); } catch { return {}; } };
 
-export async function choose(tests, { only, failed, level = 'basic' }) {
-  if (!Object.hasOwn(LEVELS, level)) throw new Error('--level must be basic, advanced or all');
+export function changes(before = {}, now) {
+  const ids = Object.keys(now).filter(id => before[id] && before[id] !== now[id]);
+  return { broken: ids.filter(id => before[id] === 'PASSED' && now[id] === 'FAILED'), fixed: ids.filter(id => before[id] === 'FAILED' && now[id] === 'PASSED') };
+}
+
+export async function choose(tests, { only, failed, level = 'basic', about }) {
+  if (![...LEVELS, 'all'].includes(level)) throw new Error(`--level must be ${LEVELS.join(', ')} or all`);
   if (only) {
     const ids = only.split(',').map(s => s.trim()), unknown = ids.filter(id => !tests.some(t => t.id === id));
     if (unknown.length) throw new Error(`This bot file has no test called ${unknown.join(', ')}. It has: ${tests.map(t => t.id).join(', ')}`);
     return tests.filter(t => ids.includes(t.id));
   }
-  if (!failed) return tests.filter(LEVELS[level]);
-  const last = JSON.parse(await readFile(LAST, 'utf8').catch(() => { throw new Error('No earlier run found. Run the tests once without --failed first.'); }));
+  if (!failed) return tests.filter(t => level === 'all' || levelOf(t) === level);
+  const last = (await lastRuns())[about];
+  if (!last || typeof last !== 'object') throw new Error('No earlier run of this bot found. Run the tests once without --failed first.');
   return tests.filter(t => last[t.id] && last[t.id] !== 'PASSED');
 }
 
-export async function check(bot, url, { log = console.log, full, english, times = 1, ...pick } = {}) {
-  const tests = await choose(plan(bot), pick), results = [], runs = tests.flatMap(t => Array.from({ length: times }, (_, i) => [t, i + 1]));
+export async function check(bot, url, { log = console.log, full, english, times = 1, maxWait, junit, line, ...pick } = {}) {
+  const tests = (await choose(plan(bot), { ...pick, about: bot.about })).map(t => ({ ...t, max_wait: maxWait })), results = [], runs = tests.flatMap(t => (line?.split(',') ?? [t.line]).map(l => ({ ...t, line: l, ...(line?.includes(',') && { about: `${t.about} (${l})` }) }))).flatMap(t => Array.from({ length: times }, (_, i) => [t, i + 1]));
   for (const [test, i] of runs) {
     const attempt = times > 1 ? ` (try ${i} of ${times})` : '';
     log(`\n${test.id}: ${test.about}${attempt}`);
@@ -34,25 +42,32 @@ export async function check(bot, url, { log = console.log, full, english, times 
   }
   if (times > 1) for (const t of tests) { const tries = results.filter(r => r.test === t.id); if (tries.length) log(`${t.id.padEnd(16)}passed ${tries.filter(r => r.result === 'PASSED').length} of ${tries.length}`); }
   if (results.length) {
-    const last = JSON.parse(await readFile(LAST, 'utf8').catch(() => '{}'));
+    const all = await lastRuns(), last = typeof all[bot.about] === 'object' ? all[bot.about] : {};
     const now = {}; // one bad try is enough to need another look
     for (const r of results) if (!now[r.test] || now[r.test] === 'PASSED') now[r.test] = r.error ? 'ERROR' : r.result;
-    await writeFile(LAST, JSON.stringify({ ...last, ...now }));
+    await writeFile(LAST, JSON.stringify({ ...all, [bot.about]: { ...last, ...now } }));
     await writeFile('calls/report.html', asHtml(bot.about, results));
+    if (junit) await writeFile(junit, asJunit(bot.about, results));
+    const { broken, fixed } = changes(last, now);
+    if (broken.length) log(`\nPassed last time, fails now: ${broken.join(', ')}`);
+    if (fixed.length) log(`\nFailed last time, passes now: ${fixed.join(', ')}`);
   }
   return results;
 }
 
 async function main() {
-  const { values, positionals: [file, url] } = parseArgs({ allowPositionals: true, options: { only: { type: 'string' }, failed: { type: 'boolean' }, full: { type: 'boolean' }, english: { type: 'boolean' }, list: { type: 'boolean' }, level: { type: 'string' }, times: { type: 'string' }, yes: { type: 'boolean' } } });
+  const { values, positionals: [file, url] } = parseArgs({ allowPositionals: true, options: { only: { type: 'string' }, failed: { type: 'boolean' }, full: { type: 'boolean' }, english: { type: 'boolean' }, list: { type: 'boolean' }, level: { type: 'string' }, times: { type: 'string' }, 'max-wait': { type: 'string' }, junit: { type: 'string' }, line: { type: 'string' }, yes: { type: 'boolean' } } });
   if (!file) throw new Error('Usage: npm run check -- <bot file> [bot url]\nTry:   npm run check -- examples/payment.json --only changes-mind');
   const times = Number(values.times ?? 1);
   if (!Number.isInteger(times) || times < 1 || times > 10) throw new Error('--times must be a whole number from 1 to 10');
-  const bot = await readBot(file), all = plan(bot), tests = await choose(all, values);
-  if (values.list) return console.log(`${tests.map(t => `${t.id}${t.advanced ? ' (advanced)' : ''}: ${t.about}\n  Caller says    ${t.opening}\n  Should save    ${Object.keys(t.expect).length ? JSON.stringify(t.expect) : 'nothing'}`).join('\n\n')}\n\n${tests.length} tests. Nothing was run.`);
+  if (values.line !== undefined && !values.line.split(',').every(l => lines.includes(l))) throw new Error(`--line must be one or more of ${lines.join(', ')}, with commas and no spaces`);
+  const maxWait = values['max-wait'] === undefined ? undefined : Number(values['max-wait']);
+  if (maxWait !== undefined && !(maxWait > 0)) throw new Error('--max-wait must be a number of seconds, such as 3');
+  const bot = await readBot(file), all = plan(bot), tests = await choose(all, { ...values, about: bot.about });
+  if (values.list) return console.log(`${tests.map(t => `${t.id}${levelOf(t) === 'basic' ? '' : ` (${levelOf(t)})`}: ${t.about}\n  Caller says    ${t.opening}\n  Should save    ${Object.keys(t.expect).length ? JSON.stringify(t.expect) : 'nothing'}`).join('\n\n')}\n\n${tests.length} tests. Nothing was run.`);
   if (!tests.length) return console.log('Nothing to run. Everything passed last time.');
   if (!process.env.SARVAM_API_KEY) throw new Error('Add your SARVAM_API_KEY to .env first.');
-  const n = tests.length * times;
+  const n = tests.length * times * (values.line?.split(',').length ?? 1);
   console.log(`About to make ${n} call${n > 1 ? 's' : ''} ${url ? `to ${url}` : 'to the sample bot'}: ${tests.map(t => t.id).join(', ')}.\nThis uses your Sarvam credits: up to about ${n * 25} requests, often far fewer.`);
   if (!values.yes) {
     const rl = createInterface({ input: process.stdin, output: process.stdout });
@@ -60,7 +75,7 @@ async function main() {
     if (!/^y(es)?$/i.test(answer.trim())) return console.log('No calls made.');
   }
   const server = url ? null : await (await import('./sample-bot.mjs')).start();
-  const results = await check(bot, url ?? `http://localhost:${server.address().port}`, { ...values, times });
+  const results = await check(bot, url ?? `http://localhost:${server.address().port}`, { ...values, times, maxWait });
   server?.close(); server?.closeAllConnections();
   const bad = results.filter(r => r.result !== 'PASSED');
   console.log(`\n${results.length - bad.length} of ${results.length} passed. ${requestsUsed()} Sarvam requests used.\nReport: calls/report.html`);

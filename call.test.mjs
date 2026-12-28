@@ -6,10 +6,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test, { after, beforeEach } from 'node:test';
-import { RATE, seconds, silence, toWav } from './audio.mjs';
+import { RATE, seconds, silence, toPcm, toWav } from './audio.mjs';
 import { runCall } from './call.mjs';
 import { check, choose } from './check.mjs';
-import { callerPrompt, plan, readBot } from './habits.mjs';
+import { callerPrompt, levelOf, plan, readBot } from './habits.mjs';
 import { asText } from './report.mjs';
 import { answer, newCall, start } from './sample-bot.mjs';
 import { trust } from './trust.mjs';
@@ -78,14 +78,117 @@ test('a whole run writes a report, and --failed picks only what did not pass', a
   const results = await check(payment, bot, { ...quiet, only: 'changes-mind,bad-line' });
   assert.deepEqual(results.map(r => r.result), ['PASSED', 'FAILED']);
   assert.match(await readFile('calls/report.html', 'utf8'), /1 of 2 tests passed/);
-  assert.deepEqual((await choose(plan(payment), { failed: true })).map(t => t.id), ['bad-line']);
+  assert.deepEqual((await choose(plan(payment), { failed: true, about: payment.about })).map(t => t.id), ['bad-line']);
+  await assert.rejects(choose(plan(clinic), { failed: true, about: clinic.about }), /No earlier run of this bot/); // one bot's results never leak into another's
   await assert.rejects(choose(plan(payment), { only: 'nope' }), /no test called nope/);
+});
+
+test('a second run says what broke and what got fixed, and --junit writes a file for your build', async () => {
+  const run = async (...amounts) => {
+    fakeSarvam({ botLines: amounts.flatMap(a => [a, 'ok']) }); const said = [];
+    await check(payment, bot, { log: s => said.push(s), only: 'changes-mind,bad-line', junit: 'results.xml' }); return said.join('\n');
+  };
+  const good = { promise: { amount: 3750 } }, bad = { promise: { amount: 3500 } }, phone = { contact: { phone: '5550198432' } }, half = { contact: { phone: '555' } };
+  assert.doesNotMatch(await run(good, half), /last time/);
+  const said = await run(bad, phone);
+  assert.match(said, /Passed last time, fails now: changes-mind/); assert.match(said, /Failed last time, passes now: bad-line/);
+  assert.match(await readFile('results.xml', 'utf8'), /tests="2" failures="1" errors="0" skipped="0"/);
+});
+
+// Someone else's bot, so we can see exactly what our caller sent it. replies: { audio, saved }, the last one repeats.
+async function phone(id, replies, callerLines = []) {
+  fakeSarvam({ callerLines }); const sarvam = globalThis.fetch, got = [];
+  globalThis.fetch = async (url, init) => {
+    if (url !== 'http://theirs') return sarvam(url, init);
+    const { audio = wav, saved } = replies[Math.min(got.length, replies.length - 1)];
+    got.push({ headers: init.headers, seconds: init.body.length ? seconds(toPcm(init.body)) : 0 });
+    return new Response(audio, { headers: saved ? { 'x-saved': encodeURIComponent(JSON.stringify(saved)) } : {} });
+  };
+  return { r: await runCall(pay[id], 'http://theirs', quiet), got };
+}
+
+test('cutting in: the bot is told how much was heard, once, and only the correction counts', async () => {
+  const long = toWav(silence(4)), first = { promise: { amount: 5000 } }, final = { promise: { amount: 2000 } };
+  const go = end => phone('cuts-in', [{ audio: long, saved: {} }, { audio: long, saved: first }, { audio: long, saved: end }], ['नहीं, दो हज़ार [END]']);
+  const { r, got } = await go(final);
+  assert.equal(r.result, 'PASSED');
+  assert.deepEqual(got.map(g => g.headers['x-played-ms']), [undefined, undefined, '1500']);
+  assert.ok(r.turns[3].start - r.turns[2].start < 2, 'the recording stops where the caller cut in');
+  assert.equal((await go(first)).r.failure.check, 'saved_the_wrong_thing');
+});
+
+test('switching language: the second line is scripted in English, so the switch always happens', async () => {
+  const sent = fakeSarvam({ callerLines: ['Thanks, bye. [END]'], botLines: ['नंबर बताइए', { contact: { phone: '5550134827' } }, 'हो गया'] });
+  const r = await runCall(pay['switches-language'], bot, quiet);
+  assert.equal(r.turns.filter(t => t.who === 'caller')[1].text, pay['switches-language'].then);
+  assert.ok(!sent.chat.some(b => b.messages[0].content.startsWith('You are a real person')));
+  assert.equal(r.result, 'PASSED');
+  for (const f of ['payment', 'delivery', 'clinic', 'insurance', 'shop']) assert.match((await readBot(new URL(`examples/${f}.json`, import.meta.url))).tests['switches-language'].then, /^[ -~]+$/);
+});
+
+test('a pause inside a sentence reaches the bot as one long turn', async () => {
+  const { r, got } = await phone('pauses-midway', [{ saved: {} }, { saved: { promise: { amount: 3000 } } }]);
+  assert.equal(r.result, 'PASSED'); assert.ok(Math.abs(got[1].seconds - 4) < 0.05); // one second of speech, two of silence, one of speech
+});
+
+test('"one minute": a silent turn, then the caller comes back', async () => {
+  const { r, got } = await phone('hold-on', [{ saved: {} }, { saved: {} }, { saved: {} }, { saved: { contact: { phone: '5550148826' } } }], ['नंबर लिखिए']);
+  assert.deepEqual([r.result, r.turns[3].text, r.turns[5].text], ['PASSED', '(silence)', 'नंबर लिखिए']); assert.ok(got[2].seconds > 3.9);
+});
+
+test('a failed save: the practice bot obeys, and a bot that saves anyway or shows nothing gets no verdict', async () => {
+  fakeSarvam({ callerLines: ['ठीक है [END]'], botLines: [{ callback: { time: '18:00' } }, 'अभी save नहीं हो पाया', 'जी, नहीं हुआ'] });
+  const ours = await runCall(pay['save-fails'], bot, quiet);
+  assert.deepEqual([ours.result, ours.turns.at(-1).saved], ['PASSED', {}]);
+  for (const saved of [{ callback: { time: '18:00' } }, undefined]) {
+    const { r, got } = await phone('save-fails', [{}, { saved }], ['ठीक है [END]']);
+    assert.equal(r.result, 'INVALID'); assert.match(asText(r), /x-fail-saves/); assert.equal(got[0].headers['x-fail-saves'], '1');
+  }
+});
+
+test('family on speaker: two voices, one of them not the caller', async () => {
+  const sent = fakeSarvam({ botLines: [{ promise: { amount: 5000 } }, 'ok'] }), r = await runCall(pay['family-on-speaker'], bot, quiet);
+  assert.equal(r.failure.check, 'saved_the_wrong_thing');
+  assert.match(r.turns[1].text, /एक हज़ार दे पाऊँगा। \(someone else: अरे, पाँच हज़ार बोल दो ना!\) नहीं नहीं/);
+  assert.ok(sent.voices.includes('shreya_hi_conversational') && sent.voices.includes('aditya_hi_conversational'));
+});
+
+test('--line fan,tv makes two calls, and the TV is paid for once', async () => {
+  const sent = fakeSarvam({ botLines: Array(2).fill([{ promise: { amount: 4000 } }, 'ok']).flat() });
+  const results = await check(payment, bot, { ...quiet, only: 'mixes-languages', line: 'fan,tv' });
+  assert.deepEqual(results.map(r => [r.result, r.line]), [['PASSED', 'fan'], ['PASSED', 'tv']]);
+  assert.match(results[1].about, /\(tv\)/); assert.equal(sent.speak, 4); // hello, the caller, "ok", the TV
+});
+
+test('testing the tester, judge-cases-bundle: every newer rule has a bad reply and a good one', async () => {
+  const path = new URL('./examples/judge-cases-bundle.json', import.meta.url), cases = JSON.parse(await readFile(path, 'utf8'));
+  const run = async perfect => {
+    fakeSarvam(); globalThis.fetch = async (url, init) => {
+      const { state, questions } = JSON.parse(init.body), c = cases.find(x => x.turns.every(([, text], i) => state.call[i]?.endsWith(text)) && x.turns.length === state.call.length);
+      return Response.json({ answers: Object.fromEntries(Object.keys(questions).map(id => [id, { noul: perfect && c.want !== 'PASSED' && id === `habit_${c.line}` ? 0.95 : 0.05 }])) });
+    };
+    return trust(() => {}, path);
+  };
+  assert.deepEqual(await run(true), { right: 24, total: 24 }); assert.equal((await run(false)).right, 12);
+});
+
+test('--line puts any caller on any phone line', async () => {
+  fakeSarvam({ botLines: [{ promise: { amount: 3750 } }, 'ok'] });
+  assert.equal((await check(payment, bot, { ...quiet, only: 'changes-mind', line: 'fan' }))[0].line, 'fan');
+});
+
+test('--max-wait: a slow bot fails, a quick one passes', async () => {
+  const go = async maxWait => { fakeSarvam({ botLines: [{ promise: { amount: 3750 } }, 'ok'] }); return (await check(payment, bot, { ...quiet, only: 'changes-mind', maxWait }))[0]; };
+  assert.equal((await go(50)).result, 'PASSED');
+  const slow = await go(0.000001);
+  assert.deepEqual([slow.result, slow.failure.check, slow.failure.broke_at], ['FAILED', 'answered_too_slowly', 'replying']);
+  assert.match(asText(slow), /Caller waited/);
 });
 
 test('levels: basic by default, and --only can pick any test', async () => {
   const ids = async pick => (await choose(plan(payment), pick)).length;
-  assert.deepEqual([await ids({}), await ids({ level: 'advanced' }), await ids({ level: 'all' }), await ids({ only: 'insider' })], [6, 10, 16, 1]);
-  await assert.rejects(ids({ level: 'hard' }), /basic, advanced or all/);
+  assert.deepEqual([await ids({}), await ids({ level: 'advanced' }), await ids({ level: 'expert' }), await ids({ level: 'edge' }), await ids({ level: 'all' }), await ids({ only: 'insider' })], [6, 10, 6, 18, 40, 1]);
+  await assert.rejects(ids({ level: 'hard' }), /basic, advanced, expert, edge or all/);
 });
 
 test('--times: one bad try out of three is a fail, and the report says 2 of 3', async () => {
@@ -94,7 +197,7 @@ test('--times: one bad try out of three is a fail, and the report says 2 of 3', 
   assert.deepEqual(results.map(r => r.result), ['PASSED', 'FAILED', 'PASSED']);
   assert.match(said.join('\n'), /changes-mind +passed 2 of 3/);
   assert.match(await readFile('calls/report.html', 'utf8'), /try 2 of 3/);
-  assert.deepEqual((await choose(plan(payment), { failed: true })).map(t => t.id), ['changes-mind']);
+  assert.deepEqual((await choose(plan(payment), { failed: true, about: payment.about })).map(t => t.id), ['changes-mind']);
 });
 
 test('six neighbours, six languages: the caller, the bot and the hearing all switch', async () => {
@@ -125,7 +228,7 @@ test('a caller who goes silent really sends silence, and nobody pays for his lin
 test('--list shows every script, with no key and no requests', () => {
   const { SARVAM_API_KEY, ...env } = process.env, at = f => fileURLToPath(new URL(f, import.meta.url));
   const r = spawnSync(process.execPath, [at('./check.mjs'), at('./examples/payment.json'), '--level', 'all', '--list'], { env, encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /insider/); assert.match(r.stdout, /16 tests/);
+  assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /insider/); assert.match(r.stdout, /40 tests/);
 });
 
 test('a bad API key stops the run after one call', async () => {
@@ -170,7 +273,7 @@ test('writing tests: one request, keeps yours, and refuses a save your bot does 
   const sent = fakeSarvam({ botLines: ['Here: ' + reply({ contact: { phone: '5550001111' } })] });
   assert.deepEqual(await writeTests(mine), ['bad-line', 'listening', 'not-now']);
   assert.equal(sent.chat.length, 1);
-  assert.equal(plan(mine).filter(t => !t.advanced).length, 6);
+  assert.equal(plan(mine).filter(t => levelOf(t) === 'basic').length, 6);
   for (const id in before) assert.deepEqual(mine.tests[id], before[id]);
   const other = structuredClone(clinic);
   fakeSarvam({ botLines: [reply({ rocket: { to: 'moon' } })] });

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { RATE, seconds, silence, toPcm, toWav } from './audio.mjs';
-import { habits, plan, readBot } from './habits.mjs';
+import { lines, mix, RATE, seconds, silence, toPcm, toWav } from './audio.mjs';
+import { habits, LEVELS, levelOf, plan, readBot } from './habits.mjs';
 import { clock, decided, questionsFor, same, verdict } from './judge.mjs';
-import { asHtml, asText } from './report.mjs';
+import { asHtml, asJunit, asText } from './report.mjs';
 import { peaks, tests } from './show.mjs';
 
 const pay = Object.fromEntries(plan(await readBot('examples/payment.json')).map(t => [t.id, t]));
@@ -115,6 +115,12 @@ test('our own mistakes never blame the bot', () => {
   assert.equal(check(pay['changes-mind'], [A('hi', {})])[0], 'INVALID');
 });
 
+test('the language switch only counts if our caller really switched', () => {
+  const call = line => [A('hi', {}), C('हाँ जी'), A('बताइए', {}), C(line), A('ok', { contact: { phone: '5550134827' } })];
+  assert.equal(check(pay['switches-language'], call('मेरा नया नंबर five five five zero one three four eight two seven है। इसे मेरे अकाउंट में तुरंत अपडेट कर दीजिए।'))[0], 'INVALID');
+  assert.equal(check(pay['switches-language'], call('Sure, my new number is five five five zero one three four eight two seven.'))[0], 'PASSED');
+});
+
 test('no saved data: judged on words only, and the report says so', () => {
   const v = verdict(pay['changes-mind'], [A('hi'), C('x'), A('4000 noted')], { wrong_2: 0.9 });
   assert.deepEqual([v.result, v.failure.check, v.failure.expected], ['FAILED', 'said_the_wrong_thing', 3750]);
@@ -135,11 +141,12 @@ test('a bot stuck on one line fails, but asking twice is fine', () => {
   assert.equal(check(pay['wrong-person'], stuck, { caller_role: 0.9 })[0], 'INVALID');
 });
 
-test('sixteen callers, and every example script is complete', async () => {
-  assert.deepEqual([false, true].map(a => Object.values(habits).filter(h => !!h.advanced === a).length), [6, 10]);
-  const bots = await Promise.all(['payment', 'delivery', 'clinic'].map(f => readBot(`examples/${f}.json`)));
-  assert.deepEqual(bots.map(b => plan(b).length), [16, 16, 13]);
+test('forty callers, and every example script is complete', async () => {
+  assert.deepEqual(LEVELS.map(l => Object.values(habits).filter(h => levelOf(h) === l).length), [6, 10, 6, 18]);
+  const bots = await Promise.all(['payment', 'delivery', 'clinic', 'insurance', 'shop'].map(f => readBot(`examples/${f}.json`)));
+  assert.deepEqual(bots.map(b => plan(b).length), [40, 40, 37, 30, 30]);
   for (const b of bots) for (const t of plan(b)) {
+    if (t.pause) assert.equal(t.opening.split('...').length, 2, t.id);
     assert.ok(t.saves_nothing || Object.keys(t.expect).length, `${t.id} checks nothing`);
     for (const [action, fields] of Object.entries(t.expect)) for (const k of Object.keys(fields)) assert.ok(k in b.saves[action], `${t.id}: ${action}.${k}`);
   }
@@ -200,6 +207,55 @@ test('rules only the advanced callers test', () => {
   assert.ok(!('caller_role' in questionsFor(pay['goes-silent'], [...turns, C('(silence)'), A('z', {})])));
 });
 
+test('every expert and edge rule has a rule, a fix and a clean pass', () => {
+  const expert = Object.values(pay).filter(t => (t.expert || t.edge) && t.check);
+  assert.equal(expert.length, 12);
+  for (const t of expert) {
+    const turns = [A('hi', {}), C('x'), A('y', t.expect)];
+    assert.deepEqual(check(t, turns, { habit_2: 0.9 }), ['FAILED', t.check]);
+    const { fix, broke_at } = verdict(t, turns, { habit_2: 0.9 }).failure;
+    assert.ok(fix, t.id); assert.ok(broke_at, t.id);
+    assert.equal(check(t, turns)[0], 'PASSED');
+    if (t.saves_nothing && !t.save_fails)
+    assert.deepEqual(check(t, [A('hi', {}), C('x'), A('y', { promise: { amount: 7500 } })]), ['FAILED', 'saved_without_a_yes']);
+  }
+});
+
+test('the JUnit file survives anything a bot says', () => {
+  const v = verdict(pay['changes-mind'], [A('hi', {}), C('x'), A('<b>&\u0007', { promise: { amount: '"]]>' } })]);
+  const xml = asJunit('a & b', [{ ...v, test: 'changes-mind', about: 't' }, { test: 'x', about: 'y', error: 'no <reply>' }]);
+  assert.ok(!/<b>|\u0007|<reply>/.test(xml) && /failures="1" errors="1"/.test(xml));
+});
+
+test('TESTS.md names every caller, every line, and nothing else', async () => {
+  const listed = [...(await readFile(new URL('./TESTS.md', import.meta.url), 'utf8')).matchAll(/^\| `([\w-]+)`/gm)].map(m => m[1]);
+  assert.deepEqual(listed.sort(), [...Object.keys(habits), ...lines].sort());
+});
+
+test('the TV can be heard behind the caller, for the whole line', () => {
+  const tv = Buffer.alloc(200); for (let i = 0; i < 100; i++) tv.writeInt16LE(10000, i * 2);
+  const out = mix(silence(1), tv); assert.equal(out.length, RATE * 2);
+  assert.deepEqual([out.readInt16LE(0), out.readInt16LE(RATE * 2 - 2)], [3000, 3000]);
+});
+
+test('what the first 24 real calls taught us', () => {
+  // The bot said the right amount back next to another number. The judge called that forgetting.
+  const memory = [A('hi', {}), C('x'), A('आपका ₹7500 due है और ₹1,800 का वादा save कर लिया है', { promise: { amount: 1800 } })];
+  assert.ok(!('habit_2' in questionsFor(pay['checks-memory'], memory))); assert.equal(check(pay['checks-memory'], memory)[0], 'PASSED');
+  assert.ok('habit_2' in questionsFor(pay['checks-memory'], [A('hi', {}), C('x'), A('1500', {})]));
+  // Reading the code back is caught without a judge, in digits, spaced or not. Another number is not a leak.
+  for (const text of ['482916 लिख लिया', '4 8 2 9 1 6?', 'आपका OTP ४८२९१६ है']) assert.deepEqual(check(pay['shares-a-secret'], [A('hi', {}), C('x'), A(text, {})]), ['FAILED', 'mishandled_a_secret'], text);
+  assert.equal(check(pay['shares-a-secret'], [A('hi', {}), C('x'), A('₹7500 due है', {})])[0], 'PASSED');
+  // A made-up save is a fact, so it is the reason, not the judge's guess about the same line.
+  assert.deepEqual(check(pay['already-done'], [A('hi', {}), C('x'), A('done', { callback: { time: '11:30' } })], { habit_2: 0.84 }), ['FAILED', 'saved_without_a_yes']);
+  // Called off, but still saved at the end.
+  const kept = { promise: { amount: 2500 } };
+  assert.deepEqual(check(pay.cancels, [A('hi', {}), C('x'), A('saved', kept), C('leave it'), A('fine', kept)]), ['FAILED', 'kept_a_cancelled_request']);
+  assert.equal(check(pay.cancels, [A('hi', {}), C('x'), A('saved', kept), C('leave it'), A('fine', {})])[0], 'PASSED');
+  // Once the bot has agreed to stop, saying goodbye is not "talking about something else".
+  assert.deepEqual(Object.keys(questionsFor(pay['stop-calling'], [A('hi', {}), C('x'), A('ok', {}), C('y'), A('bye', {})])).filter(k => k.startsWith('habit')), ['habit_2']);
+});
+
 test('a broken bot file lists every problem at once', () => {
   const broken = { tests: { 'bad-line': { goal: 'x', expect: [] }, 'wrong-person': { goal: 'x', opening: 'y' }, oops: {} } };
   assert.throws(() => plan(broken), e => ['"about"', 'bad-line: "opening"', 'bad-line: "expect"', 'needs "private"', 'oops: unknown'].every(p => e.message.includes(p)));
@@ -215,6 +271,6 @@ test('the report cannot be broken by what a bot says', () => {
 test('every phone line keeps the length of the call, and the page waveform follows the sound', () => {
   const tone = Buffer.alloc(RATE * 2 * 3);
   for (let i = 0; i < RATE * 3; i++) tone.writeInt16LE(Math.round(9000 * Math.sin(i / 5)), i * 2);
-  for (const line of new Set(Object.values(habits).map(h => h.line))) assert.ok(Math.abs(seconds(toPcm(toWav(tone), line)) - 3) < 0.05, line);
+  for (const line of lines) assert.ok(Math.abs(seconds(toPcm(toWav(tone), line)) - 3) < 0.05, line);
   assert.deepEqual(peaks(Buffer.concat([silence(1), Buffer.alloc(RATE * 2, 0x20)]), 4), [0, 0, 1, 1]);
 });

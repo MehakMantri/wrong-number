@@ -10,6 +10,7 @@ export function rows({ failure: f }) {
   r.push(['Bot said', f.bot_said]);
   if ('saved' in f) r.push(['Bot saved', show(f.saved)]);
   if (f.expected != null) r.push(['Should be', show(f.expected)]);
+  if (f.waited) r.push(['Caller waited', `${f.waited.toFixed(1)} seconds`]);
   if (f.also_saved) r.push(['Also saved', `${show(f.also_saved)}, which nobody agreed to`]);
   if (f.broke_at) r.push(['Likely broke at', f.broke_at]);
   r.push(['Try this', f.fix]);
@@ -18,7 +19,7 @@ export function rows({ failure: f }) {
 
 export function headline(r) {
   if (r.error) return `ERROR    ${r.error}`;
-  if (r.result === 'INVALID') return 'INVALID  The call ended early or our caller went off track, so it says nothing about your bot.';
+  if (r.result === 'INVALID') return r.why ? `INVALID  ${r.why}` : 'INVALID  The call ended early or our caller went off track, so it says nothing about your bot.';
   if (r.result === 'PASSED') return 'PASSED';
   return `FAILED   ${words(r.failure.check)}, around ${clock(r.failure.at)}${r.failure.fixed_later ? ' (fixed later in the call)' : ''}`;
 }
@@ -30,6 +31,12 @@ export function asText(r) {
 }
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+// The results file that GitHub Actions, GitLab and Jenkins already know how to show.
+export function asJunit(about, results) {
+  const kind = r => (r.error ? 'error' : r.result === 'FAILED' ? 'failure' : r.result === 'INVALID' ? 'skipped' : null), count = k => results.filter(r => kind(r) === k).length, xml = s => esc(String(s ?? '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, ''));
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="${xml(about)}" tests="${results.length}" failures="${count('failure')}" errors="${count('error')}" skipped="${count('skipped')}">\n${results.map(r => `  <testcase classname="wrong-number" name="${xml(`${r.test}: ${r.about}`)}">${kind(r) ? `<${kind(r)} message="${xml(headline(r))}">${xml(asText(r))}</${kind(r)}>` : ''}</testcase>`).join('\n')}\n</testsuite>\n`;
+}
 
 export function asHtml(about, results) {
   const count = k => results.filter(r => r.result === k).length;
