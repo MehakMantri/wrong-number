@@ -13,18 +13,26 @@ const TV: [string, string] = ['नमस्कार, अब तक की ब�
 // The whole integration: we POST the caller's WAV, your bot answers with audio. An empty body means "the call just connected".
 // Optional headers, both URL-encoded: x-saved (JSON of everything saved so far on this call) and x-heard (what the bot heard).
 // x-played-ms: how much of your last reply the caller heard before cutting in. x-fail-saves: please act as if every save on this call fails.
+// { callback: null }, { contact: {} } and { orders: [] } are empty places waiting to be filled, not something saved.
+function filled(sent: unknown): Saved {
+  if (typeof sent !== 'object' || !sent || Array.isArray(sent)) throw new Error('x-saved must be a JSON object, such as {"booking":{"day":"Thursday"}}');
+  const kept = Object.entries(sent).filter(([, v]) => v != null && v !== '' && v !== false && !(typeof v === 'object' && Object.values(v).every(x => x == null || x === '')));
+  const loose = kept.find(([, v]) => typeof v !== 'object' || Array.isArray(v));
+  if (loose) throw new Error(`x-saved has "${loose[0]}" on its own. Put details under what they belong to, such as {"booking":{"day":"Thursday"}}`);
+  return Object.fromEntries(kept);
+}
 async function askBot(url: string, id: string, wav: Buffer, language: string, extra: Record<string, string>) {
   const began = performance.now();
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'audio/wav', 'x-call-id': id, 'x-language': language, ...extra }, body: new Uint8Array(wav), signal: AbortSignal.timeout(60_000) })
     .catch(e => { throw new Error(e.name === 'TimeoutError' ? 'Bot took more than 60 seconds to answer' : `Could not reach the bot at ${url}`, { cause: e }); });
   if (!res.ok) throw new Error(`Bot answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const audio = Buffer.from(await res.arrayBuffer()), wait = (performance.now() - began) / 1000;
-  let saved: Saved | undefined, heard: string | undefined, pcm: Buffer;
+  let saved: Saved | undefined, sent: unknown, heard: string | undefined, pcm: Buffer;
   try {
     heard = decodeURIComponent(res.headers.get('x-heard') ?? '') || undefined;
-    const sent = res.headers.get('x-saved'); if (sent) saved = JSON.parse(decodeURIComponent(sent));
+    const header = res.headers.get('x-saved'); if (header) sent = JSON.parse(decodeURIComponent(header));
   } catch { throw new Error('Bot sent an x-saved or x-heard header that is not URL-encoded'); }
-  if (saved !== undefined && (typeof saved !== 'object' || !saved || Array.isArray(saved))) throw new Error('x-saved must be a JSON object, such as {"booking":{"day":"Thursday"}}');
+  if (sent !== undefined) saved = filled(sent);
   if (!audio.length) throw new Error('Bot answered with no audio');
   try { pcm = toPcm(audio); } catch (e) { throw new Error('Bot answered with something that is not audio', { cause: e }); }
   return { saved, heard, pcm, wait };

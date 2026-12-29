@@ -339,3 +339,20 @@ test('the report says what broke since last time', async () => {
   for (const amount of [3750, 3500]) { fakeSarvam({ botLines: [{ promise: { amount } }, 'ok'] }); await check(payment, bot, { ...quiet, only: 'changes-mind' }); }
   assert.match(await readFile('calls/report.html', 'utf8'), /Passed last time, fails now: changes-mind/);
 });
+
+// A bot of our own making: says a second of silence and sends back whatever x-saved we choose.
+async function botThatSaves(saved: unknown, body: Buffer = wav) {
+  const s = (await import('node:http')).createServer((req, res) => { let size = 0; req.on('data', c => { size += c.length; }).on('end', () => res.writeHead(200, { 'x-saved': encodeURIComponent(JSON.stringify(size ? saved : {})) }).end(body)); });
+  await new Promise<void>(ok => s.listen(0, '127.0.0.1', ok));
+  return { url: `http://127.0.0.1:${(s.address() as { port: number }).port}`, stop: () => { s.close(); s.closeAllConnections(); } };
+}
+
+test('empty places in x-saved mean nothing was saved', async () => {
+  const b = await botThatSaves({ promise: { amount: 3750 }, callback: null, contact: {}, orders: [], note: { text: null } });
+  try { fakeSarvam(); assert.equal((await runCall(pay['changes-mind'], b.url, quiet)).result, 'PASSED'); } finally { b.stop(); }
+});
+
+test('x-saved without a name for the action is explained, not judged', async () => {
+  const b = await botThatSaves({ amount: 3750 });
+  try { fakeSarvam(); await assert.rejects(runCall(pay['changes-mind'], b.url, quiet), /x-saved.*"amount".*\{"booking"/); } finally { b.stop(); }
+});

@@ -44,7 +44,7 @@ export async function check(bot: Bot, url: string, { log = console.log, full, en
     const r = await runCall(test, url, { log, full, english }).catch((e: Error & { report?: Report }): Report => ({ about: test.about, test: test.id, error: e.message, turns: [], ...e.report }));
     r.about += attempt; results.push(r); log(`\n${asText(r)}`);
     await writeFile('calls/report.html', asHtml(bot.about, results, { planned: runs.length })); // after every call, so stopping midway loses nothing
-    if (/Sarvam .* 40[123]/.test(r.error ?? '') || /Could not reach the bot/.test(r.error ?? '')) { log('\nStopping here: the next calls would fail the same way.'); break; }
+    if (/Sarvam .* 40[123]/.test(r.error ?? '') || /Could not reach the bot|^x-saved/.test(r.error ?? '')) { log('\nStopping here: the next calls would fail the same way.'); break; }
   }
   if (times > 1) for (const t of tests) { const tries = results.filter(r => r.test === t.id); if (tries.length) log(`${t.id.padEnd(16)}passed ${tries.filter(r => r.result === 'PASSED').length} of ${tries.length}`); }
   if (results.length) {

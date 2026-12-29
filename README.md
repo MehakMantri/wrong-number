@@ -140,6 +140,8 @@ Two optional response headers make the report much better. Both are URL-encoded:
 | `x-saved` | Everything saved so far on this call, as JSON: `{"appointment":{"day":"Thursday"}}` | Checks on what your bot did, not just what it said |
 | `x-heard` | What your bot heard the caller say | Whether it misheard or misunderstood |
 
+Group what you send by action, as in the example. Empty places such as `{"callback":null}` count as nothing saved.
+
 Two tests send your bot an extra header:
 
 | Header we send | What it means |
