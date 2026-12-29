@@ -332,3 +332,8 @@ test('the site only sends the practice bot the scripts it can handle', async () 
   assert.ok(!page.includes('npm run check -- examples/${bot}.json --only ${caller}`,'));
   for (const f of ['delivery', 'clinic', 'insurance', 'shop']) for (const id of Object.keys((await readBot(`examples/${f}.json`)).tests)) assert.ok(pay[id], `${f}: ${id} has no payments version`);
 });
+
+test('times with a zone, short or Hindi day names, dates and 0091 numbers are all right answers', () => {
+  for (const [v, want] of [['2026-12-31T18:00:00+05:30', '18:00'], ['18:00:00+0530', '18:00'], ['Thu', 'Thursday'], ['गुरुवार', 'Thursday'], ['Thursday, 31 Dec', 'Thursday'], ['2026-12-31', 'Thursday'], ['2026-12-31T18:00:00+05:30', 'Thursday'], ['INR-2500', 2500], ['0091 98765 43210', '9876543210']]) assert.ok(same(v, want), `${v} = ${want}`);
+  for (const [v, want] of [['2026-12-30', 'Thursday'], ['Tuesday, not Thursday', 'Thursday'], ['Sunita', 'Sunday'], ['', 'Thursday'], ['17:00-18:00', '18:00'], [-2500, 2500]]) assert.ok(!same(v, want), `${v} != ${want}`);
+});

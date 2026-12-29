@@ -8,11 +8,17 @@ const plain = (v: unknown) => String(v).trim().toLowerCase().replace(/\s+/g, ' '
 // Bots write the same answer in many ways: "3,750 rupees", "+91 55501 98432", "शाम 6 बजे".
 const ascii = (v: unknown) => String(v).replace(/[०-९০-৯੦-੯૦-૯୦-୯௦-௯౦-౯೦-೯൦-൯]/g, d => String((d.charCodeAt(0) & 0x7f) - 0x66)); // every Indian script keeps its digits in the same place
 const only = (list: number[]) => (list.length === 1 ? list[0] : NaN); // two different answers are not an answer
-const amount = (v: unknown) => only((ascii(v).replace(/(\d),(?=\d)/g, '$1').match(/-?\d+(\.\d+)?/g) ?? []).map(Number));
-const phone = (v: unknown) => { const d = ascii(v).replace(/\D/g, ''); return d.length === 12 && d.startsWith('91') ? d.slice(2) : d.length === 11 && d.startsWith('0') ? d.slice(1) : d; };
+const amount = (v: unknown) => only((ascii(v).replace(/(\d),(?=\d)/g, '$1').match(/(?:(?<![\p{L}\d])-)?\d+(\.\d+)?/gu) ?? []).map(Number)); // the dash in INR-2500 is not a minus
+const phone = (v: unknown) => ascii(v).replace(/\D/g, '').replace(/^(0091|91|0)(?=\d{10}$)/, '');
+// Thu, Thursday, गुरुवार and 2026-12-31 are all the same day.
+const DAYS = ['sun(?:day)?|रविवार', 'mon(?:day)?|सोमवार', 'tue(?:s(?:day)?)?|मंगलवार', 'wed(?:nesday)?|बुधवार', 'thu(?:r(?:s(?:day)?)?)?|गुरुवार', 'fri(?:day)?|शुक्रवार', 'sat(?:urday)?|शनिवार'].map(d => new RegExp(`(?<![\\p{L}\\p{M}])(?:${d})(?![\\p{L}\\p{M}])`, 'iu'));
+function weekday(v: unknown) {
+  const s = ascii(v), dates = (s.match(/\d{4}-\d\d-\d\d/g) ?? []).map(d => new Date(d).getUTCDay());
+  return only([...new Set([...DAYS.flatMap((d, i) => (d.test(s) ? [i] : [])), ...dates])]);
+}
 // Minutes since midnight. "6 बजे" alone could be morning or evening, so it does not count as an answer.
 function time(v: unknown) {
-  const s = ascii(v).toLowerCase().replace(/\d{4}-\d\d-\d\d[t ]?|\d{1,2}\/\d{1,2}\/\d{2,4}/g, ' ');
+  const s = ascii(v).toLowerCase().replace(/\d{4}-\d\d-\d\d[t ]?|\d{1,2}\/\d{1,2}\/\d{2,4}/g, ' ').replace(/(:\d\d(?:\.\d+)?)\+\d\d:?\d\d\b/g, '$1'); // +05:30 is a zone, not a second time
   const pm = /p\.?m|शाम|रात|दोपहर|evening|afternoon|night/.test(s), am = /a\.?m\b|सुबह|morning/.test(s);
   return only([...s.matchAll(/(\d{1,2})(?::(\d\d))?(?::\d\d(?:\.\d+)?)?/g)].map(([, h, m]) => {
     if (+h > 23 || +m > 59 || (m === undefined && !pm && !am)) return NaN;
@@ -26,7 +32,7 @@ export function same(saved: unknown, want: Expected): boolean {
   if (typeof want === 'number') return amount(saved) === want;
   if (/^\d{1,2}:\d\d$/.test(want)) return time(saved) === time(want);
   if (/^[\d\s+-]+$/.test(want)) return phone(saved) === phone(want);
-  return plain(saved) === plain(want);
+  return plain(saved) === plain(want) || (/^(sun|mon|tues|wednes|thurs|fri|satur)day$/i.test(want) && weekday(saved) === weekday(want));
 }
 
 // The first saved value that is wrong. A value that isn't there yet is not wrong, only missing.
