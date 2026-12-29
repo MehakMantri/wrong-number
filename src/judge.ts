@@ -155,8 +155,12 @@ function brokeAt(problem: Problem, heard: string[]) {
   return numbers.length ? (wants.some(w => numbers.includes(w) || adds(w)) ? 'understanding' : 'hearing') : null;
 }
 
-function notesOn(agent: Turn[]) {
-  const notes: string[] = [], seen = new Map<string, number>();
+// Details nobody told this test to expect. They may be fine, so they are pointed out and never judged.
+const unchecked = (saved: Saved, expect: Expect) => Object.entries(saved).flatMap(([a, fields]) => (expect[a] ? Object.entries(fields ?? {}).filter(([k, v]) => v != null && !(k in expect[a])).map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`) : []));
+
+function notesOn(agent: Turn[], expect: Expect) {
+  const notes: string[] = [], seen = new Map<string, number>(), more = unchecked(agent.at(-1)?.saved ?? {}, expect);
+  if (more.length) notes.push(`Also saved ${more.join(', ')}. This test doesn't check that, so take a look.`);
   for (const t of agent) {
     const p = plain(t.text);
     if (p && seen.has(p)) notes.push(`Gave the same reply at ${clock(seen.get(p)!)} and ${clock(t.start)}.`);
@@ -212,7 +216,7 @@ export function verdict(test: Test, turns: Turn[], answers: Answers = {}): Verdi
   if (last.saved && !failure) { const m = missing(last.saved, test.expect); if (m) failure = fail(last, m); }
   const limit = test.max_wait, slow = !failure && limit && agent.find(t => (t.wait ?? 0) > limit); if (slow) failure = { ...fail(slow, { check: 'answered_too_slowly' }), waited: slow.wait };
   if (last.saved && failure?.check === 'saved_the_wrong_thing') failure.fixed_later = !savedProblem(last.saved, test.expect);
-  return { result: failure ? 'FAILED' : 'PASSED', failure, notes: notesOn(agent), saw_saved_data: !!last.saved };
+  return { result: failure ? 'FAILED' : 'PASSED', failure, notes: notesOn(agent, test.expect), saw_saved_data: !!last.saved };
 }
 
 export async function judge(test: Test, turns: Turn[]) {
