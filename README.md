@@ -6,7 +6,7 @@
 
 **[Play the bot and hear real calls](https://callwrongnumber.vercel.app)** | **[Watch the film, 81 seconds](https://callwrongnumber.vercel.app/film.mp4)**
 
-An AI caller phones your voice bot and talks like a real person in India. You get a report showing what went wrong, where it likely broke and what to try.
+Wrong Number tests Hindi and Indian-language voice bots. An AI caller phones your bot and talks like a real person in India. You get a report showing what went wrong, where it likely broke and what to try.
 
 From an early test call to a sample bot:
 
@@ -19,7 +19,7 @@ Polite, quick and wrong.
 
 ```mermaid
 flowchart TD
-  A[Describe your bot in one JSON file] --> B[Pick your tests: 40 callers, basic to edge]
+  A[Describe your bot in one JSON file] --> B[Pick your tests: 40+ callers, basic to edge]
   B --> C[Read every script for free with --list]
   C --> D[An AI caller phones your bot]
   D --> E{Did it save the right thing and follow its rules?}
@@ -83,7 +83,7 @@ We ran all ten on the sample bot, one real call each, on 27 December 2026. It fa
 
 They mix two languages in one sentence with the TV on, have a family that answers for them on speaker, stop to think halfway, talk over the bot, say "one minute" and go quiet, cancel, or call while your database is down.
 
-**[See all 40 callers, and what we don't cover yet](TESTS.md).**
+**[See all 40+ callers, and what we don't cover yet](TESTS.md).**
 
 We ran these 24 on the sample bot, one real call each, on 27 December 2026. It passed 15. We then read every call ourselves. Our judge had missed a bot that wrote down an OTP, and failed one that had remembered the right amount. In a third, our own caller was meant to move to English and stayed in Hindi, so that pass proves nothing. We fixed all three.
 
