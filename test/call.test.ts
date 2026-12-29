@@ -215,7 +215,7 @@ test('six neighbours, six languages: the caller, the bot and the hearing all swi
 test('--english captions every line, and a failed translation never loses the call', async () => {
   const go = async translate => { const sent = fakeSarvam({ botLines: [{ promise: { amount: 3750 } }, 'हो गया'], translate }), r = await runCall(pay['changes-mind'], bot, { ...quiet, english: true }); return [r.result, r.turns.map(t => t.en), sent.translated.length]; };
   assert.deepEqual(await go(200), ['PASSED', ['in English', pay['changes-mind'].en, 'in English'], 2]);
-  assert.deepEqual(await go(500), ['PASSED', [undefined, pay['changes-mind'].en, undefined], 1]);
+  assert.deepEqual(await go(500), ['PASSED', [undefined, pay['changes-mind'].en, undefined], 3]); // one line, tried three times, then it gives up
   const sent = fakeSarvam({ botLines: [{ promise: { amount: 3750 } }, 'हो गया'] }); await runCall(pay['changes-mind'], bot, quiet); assert.equal(sent.translated.length, 0);
 });
 
@@ -360,6 +360,17 @@ test('x-saved without a name for the action is explained, not judged', async () 
 test('a missing ffmpeg is named, instead of blaming the bot', async () => {
   const b = await botThatSaves({}, Buffer.from('ID3 pretend mp3')), path = process.env.PATH;
   try { fakeSarvam(); process.env.PATH = ''; await assert.rejects(runCall(pay['changes-mind'], b.url, quiet), /needs ffmpeg/); } finally { process.env.PATH = path; b.stop(); }
+});
+
+test('one short failure at Sarvam does not lose the call', async () => {
+  fakeSarvam({ botLines: [{ promise: { amount: 3750 } }, 'हो गया'] });
+  const fake = globalThis.fetch, failed = new Set();
+  globalThis.fetch = async (url, init) => {
+    const path = String(url).startsWith('https://api.sarvam.ai') && String(url);
+    if (path && !failed.has(path)) { failed.add(path); if (path.endsWith('/speech-to-text')) throw new TypeError('fetch failed'); return new Response('busy', { status: 503 }); }
+    return fake(url, init);
+  };
+  assert.equal((await runCall(pay['changes-mind'], bot, quiet)).result, 'PASSED');
 });
 
 test('a bot address without http is caught before any call', () => {

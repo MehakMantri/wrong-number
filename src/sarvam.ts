@@ -13,9 +13,10 @@ async function post(path: string, body: unknown, json = true, tries = 5): Promis
     headers: { 'api-subscription-key': process.env.SARVAM_API_KEY ?? '', ...(json && { 'Content-Type': 'application/json' }) },
     body: json ? JSON.stringify(body) : body as FormData,
     signal: AbortSignal.timeout(45_000),
-  });
-  if (res.status === 429 && tries > 1) {
-    await new Promise(ok => setTimeout(ok, (6 - tries) * 2000 + Math.random() * 1000));
+  }).catch(e => { if (e.name === 'TimeoutError' || tries <= 3) throw e; return null; }); // a dropped connection gets two more tries
+  // Too many requests: wait up to four times. A fault at Sarvam: try twice more, so one blip does not lose a call already paid for.
+  if (!res || (res.status === 429 && tries > 1) || (res.status >= 500 && tries > 3)) {
+    await new Promise(ok => setTimeout(ok, (6 - tries) * (res?.status === 429 ? 2000 : 500) + Math.random() * 500));
     return post(path, body, json, tries - 1);
   }
   if (!res.ok) throw new Error(`Sarvam ${path} ${res.status}: ${(await res.text()).slice(0, 300)}`);
