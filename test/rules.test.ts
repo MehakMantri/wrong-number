@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { lines, mix, RATE, seconds, silence, toPcm, toWav } from '../src/audio.ts';
 import { habits, LEVELS, levelOf, plan, readBot } from '../src/habits.ts';
@@ -181,7 +181,8 @@ test('every panel on the site has an address that Vercel knows', async () => {
   const used = [...new Set([...page.matchAll(/(?:href="|link\([^)]*?, '|go\([`'])\/([a-z-]+)["'`]/g)].map(m => m[1]))];
   const callers = names(page.match(/const WHO = \{ (.*?) \};/)[1]).filter(n => n in JSON.parse(JSON.stringify(habits)));
   assert.equal(callers.length, 6);
-  assert.deepEqual([...new Set([...callers, ...used])].sort(), known);
+  const pages = (await readdir('docs', { withFileTypes: true })).filter(d => d.isDirectory() && d.name !== 'calls').map(d => d.name); // real pages need no rule
+  assert.deepEqual([...new Set([...callers, ...used])].filter(p => !pages.includes(p)).sort(), known);
   assert.ok(rules.includes('/test/:caller')); assert.ok(!/href="#|location\.hash =/.test(page));
 });
 
@@ -342,4 +343,15 @@ test('a detail this test never asked about is pointed out, not silently passed',
   const { result, notes } = verdict(pay['changes-mind'], [A('hello', {}), C('x'), A('done', { promise: { amount: 3750, date: 'tomorrow' } })]);
   assert.equal(result, 'PASSED');
   assert.ok(notes.some(n => /date: tomorrow/.test(n)), notes.join());
+});
+
+test('the page for search engines says what the tool really does', async () => {
+  const html = await readFile('docs/voice-agent-testing/index.html', 'utf8'), text = (s: string) => s.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+  const data = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].map(m => JSON.parse(m[1])), faq = data.find(d => d['@type'] === 'FAQPage');
+  const shown = [...html.matchAll(/<details[^>]*><summary>(.*?)<\/summary><p>(.*?)<\/p><\/details>/gs)].map(m => [text(m[1]), text(m[2])]);
+  assert.deepEqual(faq.mainEntity.map(q => [q.name, q.acceptedAnswer.text]), shown);
+  assert.deepEqual([...html.matchAll(/<li data-caller="([^"]+)"><b>(.*?)<\/b>/g)].map(m => [m[1], text(m[2])]), LEVELS.flatMap(l => Object.entries(habits).filter(([, h]) => levelOf(h) === l)).map(([id, h]) => [id, h.about]));
+  assert.match(html, new RegExp(`${Object.keys(habits).length}\\+ difficult callers`));
+  assert.match(html, /rel="canonical" href="https:\/\/callwrongnumber\.vercel\.app\/voice-agent-testing"/);
+  assert.match(await readFile('docs/sitemap.xml', 'utf8'), /\/voice-agent-testing</);
 });

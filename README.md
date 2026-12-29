@@ -83,7 +83,7 @@ We ran all ten on the sample bot, one real call each, on 27 December 2026. It fa
 
 They mix two languages in one sentence with the TV on, have a family that answers for them on speaker, stop to think halfway, talk over the bot, say "one minute" and go quiet, cancel, or call while your database is down.
 
-**[See all 40+ callers, and what we don't cover yet](TESTS.md).**
+**[See all 40+ callers, and what we don't cover yet](TESTS.md).** There is also a [plain-words guide to testing a voice agent](https://callwrongnumber.vercel.app/voice-agent-testing).
 
 We ran these 24 on the sample bot, one real call each, on 27 December 2026. It passed 15. We then read every call ourselves. Our judge had missed a bot that wrote down an OTP, and failed one that had remembered the right amount. In a third, our own caller was meant to move to English and stayed in Hindi, so that pass proves nothing. We fixed all three.
 

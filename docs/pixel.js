@@ -31,7 +31,7 @@ export function rooftops(canvas, theme, state, size) {
     b.putImageData(img, 0, 0);
     const R = (c, x, y, w, h) => { b.fillStyle = c; b.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
     if (dark) for (let i = 0; i < W * H / 800; i++) { const u = r(), v = r() * .55, c = r() > .8 ? '#fff3cf' : '#8f86c9'; if (v < .15 || u < .08 || u > .52) R(c, u * W, v * H, 1, 1); } // none behind the words
-    const slim = !size && innerWidth <= 900, ox = W * (dark ? size ? .46 : slim ? .9 : .72 : .56), oy = H * (dark ? size ? .075 : slim ? .44 : .17 : .64), or = dark ? 9 : 15; b.fillStyle = look.orb;
+    const slim = !size && innerWidth <= 900, ox = W * (dark ? size ? .46 : slim ? .9 : +(canvas.dataset?.moonx ?? .72) : .56), oy = H * (dark ? size ? .075 : slim ? +(canvas.dataset?.moon ?? .44) : .17 : .64), or = dark ? 9 : 15; b.fillStyle = look.orb;
     for (let y = -or; y <= or; y++) for (let x = -or; x <= or; x++) if (x * x + y * y <= or * or && !(dark && (x - 5) ** 2 + (y + 2) ** 2 <= 60)) b.fillRect(Math.round(ox) + x, Math.round(oy) + y, 1, 1);
     for (const [c, top, step] of [[look.far, .68, 17], [look.far2, .75, 23]]) for (let x = -4; x < W;) { const w = step * (.6 + r()), h = H * (1 - top) * (.7 + r() * .5); R(c, x, H - h, w, h); if (r() > .5) R(c, x + w * .3, H - h - 4, 5, 4); x += w; }
     // Near houses: flat roofs, water tanks, dishes, washing lines.
@@ -49,7 +49,7 @@ export function rooftops(canvas, theme, state, size) {
     }
     for (const c of clothes) { R(look.wire, c.x, c.y, 1, 11); R(look.wire, c.x + c.w, c.y, 1, 11); R(look.wire, c.x, c.y, c.w, 1); }
     const gap = Math.max(88, W / 3.4); poles = [];
-    for (let x = -14, i = 0; x < W + gap; x += gap, i++) poles.push({ x: Math.round(x), y: Math.round(H * .66) + (i % 2 ? -5 : 3) });
+    for (let x = -14, i = 0; x < W + gap; x += gap, i++) poles.push({ x: Math.round(x), y: Math.round(H * +(canvas.dataset?.wire ?? .66)) + (i % 2 ? -5 : 3) });
     for (const p of poles) { R(look.wire, p.x, p.y - 3, 2, H); R(look.wire, p.x - 5, p.y, 12, 1); R(look.wire, p.x - 5, p.y + 4, 12, 1); }
     b.fillStyle = look.wire; for (let k = 0; k < 2; k++) for (let x = 0; x < W; x++) b.fillRect(x, wireY(x, k), 1, dark ? 1 : 2); // thicker by day, when the sky is bright
     last = -1; frame(0);
