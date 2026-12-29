@@ -352,6 +352,7 @@ test('the page for search engines says what the tool really does', async () => {
   assert.deepEqual(faq.mainEntity.map(q => [q.name, q.acceptedAnswer.text]), shown);
   assert.deepEqual([...html.matchAll(/<li data-caller="([^"]+)"><b>(.*?)<\/b>/g)].map(m => [m[1], text(m[2])]), LEVELS.flatMap(l => Object.entries(habits).filter(([, h]) => levelOf(h) === l)).map(([id, h]) => [id, h.about]));
   assert.match(html, new RegExp(`${Object.keys(habits).length}\\+ difficult callers`));
+  assert.match(html, /<button id="theme"/); // day and night, as on the homepage
   assert.match(html, /rel="canonical" href="https:\/\/callwrongnumber\.vercel\.app\/voice-agent-testing"/);
   assert.match(await readFile('docs/sitemap.xml', 'utf8'), /\/voice-agent-testing</);
 });
