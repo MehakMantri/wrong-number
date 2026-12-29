@@ -4,7 +4,7 @@
 
 [![Six neighbours on the phone in a pixel-art Indian apartment block](docs/preview.png)](https://callwrongnumber.vercel.app)
 
-**[Play the bot and hear real calls](https://callwrongnumber.vercel.app)**
+**[Play the bot and hear real calls](https://callwrongnumber.vercel.app)** | **[Watch the film, 81 seconds](https://callwrongnumber.vercel.app/film.mp4)**
 
 An AI caller phones your voice bot and talks like a real person in India. You get a report showing what went wrong, where it likely broke and what to try.
 
