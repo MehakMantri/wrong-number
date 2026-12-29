@@ -373,6 +373,12 @@ test('one short failure at Sarvam does not lose the call', async () => {
   assert.equal((await runCall(pay['changes-mind'], bot, quiet)).result, 'PASSED');
 });
 
+test('--junit makes its folder, so a paid run never ends without its results', async () => {
+  fakeSarvam({ botLines: [{ promise: { amount: 3750 } }, 'हो गया'] });
+  await check(payment, bot, { ...quiet, only: 'changes-mind', junit: 'out/deep/results.xml' });
+  assert.match(await readFile('out/deep/results.xml', 'utf8'), /<testsuite/);
+});
+
 test('a bot address without http is caught before any call', () => {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const r = spawnSync(process.execPath, ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', 'src/check.ts', 'examples/payment.json', 'your-bot.example/turn', '--yes'], { cwd: root, encoding: 'utf8', env: { ...process.env, SARVAM_API_KEY: 'fake' } });

@@ -1,6 +1,7 @@
 // Usage: npm run check -- <bot file> [bot url] [--level basic|advanced|expert|edge|all] [--line fan,tv] [--only a,b] [--failed] [--times 3] [--full] [--english] [--max-wait 3] [--junit results.xml] [--list] [--yes]
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
+import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
 import { createInterface } from 'node:readline/promises';
 import { lines } from './audio.ts';
@@ -38,6 +39,7 @@ export async function choose(tests: Test[], { only, failed, level = 'basic', abo
 interface Options extends Choice { log?: (s: string) => void; full?: boolean; english?: boolean; times?: number; maxWait?: number; junit?: string; line?: string }
 export async function check(bot: Bot, url: string, { log = console.log, full, english, times = 1, maxWait, junit, line, ...pick }: Options = {}) {
   const tests = (await choose(plan(bot), { ...pick, about: bot.about })).map(t => ({ ...t, max_wait: maxWait })), results: Report[] = [], runs = tests.flatMap(t => (line?.split(',') ?? [t.line]).map(l => ({ ...t, line: l, ...(line?.includes(',') && { about: `${t.about} (${l})` }) }))).flatMap(t => Array.from({ length: times }, (_, i) => [t, i + 1] as const));
+  if (junit) await mkdir(dirname(junit), { recursive: true }); // before any call, so a paid run can't end without its results
   for (const [test, i] of runs) {
     const attempt = times > 1 ? ` (try ${i} of ${times})` : '';
     log(`\n${test.id}: ${test.about}${attempt}`);
@@ -82,8 +84,8 @@ async function main() {
     if (!/^y(es)?$/i.test(answer.trim())) return console.log('No calls made.');
   }
   const server = url ? null : await (await import('./sample-bot.ts')).start();
-  const results = await check(bot, url ?? `http://localhost:${(server!.address() as AddressInfo).port}`, { ...values, times, maxWait });
-  server?.close(); server?.closeAllConnections();
+  const results = await check(bot, url ?? `http://127.0.0.1:${(server!.address() as AddressInfo).port}`, { ...values, times, maxWait })
+    .finally(() => { server?.close(); server?.closeAllConnections(); }); // or a crash would leave the sample bot running
   const bad = results.filter(r => r.result !== 'PASSED');
   console.log(`\n${results.length - bad.length} of ${results.length} passed. ${requestsUsed()} Sarvam requests used.\nReport: calls/report.html`);
   if (bad.length) console.log('After fixing your bot, add --failed to run only what did not pass.');
