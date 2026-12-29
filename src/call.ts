@@ -21,10 +21,14 @@ function filled(sent: unknown): Saved {
   if (loose) throw new Error(`x-saved has "${loose[0]}" on its own. Put details under what they belong to, such as {"booking":{"day":"Thursday"}}`);
   return Object.fromEntries(kept);
 }
+
+// ECONNREFUSED, ENOTFOUND and so on. Node wraps them in a list when it tried more than one address.
+const why = (c?: { code?: string; errors?: { code?: string }[] }) => c?.code ?? c?.errors?.map(x => x.code).join(', ') ?? '';
+
 async function askBot(url: string, id: string, wav: Buffer, language: string, extra: Record<string, string>) {
   const began = performance.now();
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'audio/wav', 'x-call-id': id, 'x-language': language, ...extra }, body: new Uint8Array(wav), signal: AbortSignal.timeout(60_000) })
-    .catch(e => { throw new Error(e.name === 'TimeoutError' ? 'Bot took more than 60 seconds to answer' : `Could not reach the bot at ${url}`, { cause: e }); });
+    .catch(e => { throw new Error(e.name === 'TimeoutError' ? 'Bot took more than 60 seconds to answer' : `Could not reach the bot at ${url}${why(e.cause) && ` (${why(e.cause)})`}`, { cause: e }); });
   if (!res.ok) throw new Error(`Bot answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const audio = Buffer.from(await res.arrayBuffer()), wait = (performance.now() - began) / 1000;
   let saved: Saved | undefined, sent: unknown, heard: string | undefined, pcm: Buffer;
@@ -34,7 +38,7 @@ async function askBot(url: string, id: string, wav: Buffer, language: string, ex
   } catch { throw new Error('Bot sent an x-saved or x-heard header that is not URL-encoded'); }
   if (sent !== undefined) saved = filled(sent);
   if (!audio.length) throw new Error('Bot answered with no audio');
-  try { pcm = toPcm(audio); } catch (e) { throw new Error('Bot answered with something that is not audio', { cause: e }); }
+  try { pcm = toPcm(audio); } catch (e) { throw new Error((e as { code?: string }).code === 'ENOENT' ? 'This bot\'s audio needs ffmpeg on your computer. Install it, or answer with 16 kHz mono 16-bit WAV' : 'Bot answered with something that is not audio', { cause: e }); }
   return { saved, heard, pcm, wait };
 }
 

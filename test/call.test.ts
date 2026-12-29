@@ -19,7 +19,7 @@ import { writeTests } from '../src/write.ts';
 const payment = await readBot('examples/payment.json'), clinic = await readBot('examples/clinic.json');
 const pay = Object.fromEntries(plan(payment).map(t => [t.id, t]));
 const wav = toWav(silence(1)), realFetch = globalThis.fetch, quiet = { log: () => {} };
-const server = await start(), bot = `http://localhost:${server.address().port}`;
+const server = await start(), bot = `http://127.0.0.1:${server.address().port}`;
 after(() => { server.close(); server.closeAllConnections(); });
 beforeEach(async () => process.chdir(await mkdtemp(join(tmpdir(), 'wn-'))));
 
@@ -355,4 +355,20 @@ test('empty places in x-saved mean nothing was saved', async () => {
 test('x-saved without a name for the action is explained, not judged', async () => {
   const b = await botThatSaves({ amount: 3750 });
   try { fakeSarvam(); await assert.rejects(runCall(pay['changes-mind'], b.url, quiet), /x-saved.*"amount".*\{"booking"/); } finally { b.stop(); }
+});
+
+test('a missing ffmpeg is named, instead of blaming the bot', async () => {
+  const b = await botThatSaves({}, Buffer.from('ID3 pretend mp3')), path = process.env.PATH;
+  try { fakeSarvam(); process.env.PATH = ''; await assert.rejects(runCall(pay['changes-mind'], b.url, quiet), /needs ffmpeg/); } finally { process.env.PATH = path; b.stop(); }
+});
+
+test('a bot address without http is caught before any call', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const r = spawnSync(process.execPath, ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', 'src/check.ts', 'examples/payment.json', 'your-bot.example/turn', '--yes'], { cwd: root, encoding: 'utf8', env: { ...process.env, SARVAM_API_KEY: 'fake' } });
+  assert.equal(r.status, 2); assert.match(r.stderr, /must start with http/); assert.doesNotMatch(r.stdout, /About to make/);
+});
+
+test('when a bot cannot be reached, the error says why', async () => {
+  fakeSarvam(); const b = await botThatSaves({}); b.stop(); await new Promise(ok => setTimeout(ok, 50));
+  await assert.rejects(runCall(pay['changes-mind'], b.url, quiet), /Could not reach the bot at .*\(ECONNREFUSED\)/);
 });
